@@ -1,0 +1,77 @@
+// The camera adapter for react-native-vision-camera 4. A separate entry so
+// apps on another camera library never import it:
+//
+//   import { visionCamera } from '@verifner/react-native/vision-camera';
+//   <VerifNerFlow camera={visionCamera} … />
+import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import { Image } from 'react-native';
+import { Camera, useCameraDevice, useCameraFormat } from 'react-native-vision-camera';
+import type { ImageFile } from '../api/types';
+import type { CameraAdapter, CameraHandle, CameraViewProps } from '../camera/types';
+
+const fileUri = (path: string) => (path.startsWith('file://') ? path : `file://${path}`);
+
+/** Size as displayed: vision-camera reports sensor dimensions on some Android devices. */
+function displayed(uri: string, fallback: { width: number; height: number }): Promise<ImageFile> {
+  return new Promise((resolve) => {
+    Image.getSize(
+      uri,
+      (width, height) => resolve({ uri, width, height }),
+      () => resolve({ uri, ...fallback }),
+    );
+  });
+}
+
+const VisionCameraView = forwardRef<CameraHandle, CameraViewProps>(function VisionCameraView({ facing, active, style, onReady, onError }, ref) {
+  const device = useCameraDevice(facing);
+  // A 4:3 photo near 2–3 MP is plenty once cropped to 1600 px, and quick to write.
+  const format = useCameraFormat(device, [{ photoAspectRatio: 4 / 3 }, { photoResolution: { width: 2048, height: 1536 } }]);
+  const camera = useRef<Camera>(null);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      async takePhoto() {
+        const p = await camera.current!.takePhoto({ flash: 'off', enableShutterSound: false });
+        return displayed(fileUri(p.path), p);
+      },
+      async takeSnapshot() {
+        const p = await camera.current!.takeSnapshot({ quality: 70 });
+        return displayed(fileUri(p.path), p);
+      },
+    }),
+    [],
+  );
+
+  // The device list can arrive a moment after mount; only a lasting absence is an error.
+  useEffect(() => {
+    if (device) return;
+    const t = setTimeout(() => onError?.('camera_unavailable'), 1500);
+    return () => clearTimeout(t);
+  }, [device, onError]);
+
+  if (!device) return null;
+  return (
+    <Camera
+      ref={camera}
+      style={style}
+      device={device}
+      format={format}
+      isActive={active}
+      photo
+      // iOS takes snapshots from the video pipeline.
+      video
+      resizeMode="cover"
+      onInitialized={onReady}
+      onError={(e) => onError?.(e.code.startsWith('permission') ? 'camera_denied' : 'camera_unavailable')}
+    />
+  );
+});
+
+export const visionCamera: CameraAdapter = {
+  async requestPermission() {
+    if (Camera.getCameraPermissionStatus() === 'granted') return true;
+    return (await Camera.requestCameraPermission()) === 'granted';
+  },
+  View: VisionCameraView,
+};

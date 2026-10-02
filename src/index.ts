@@ -1,0 +1,13 @@
+// @verifner/react-native: guided document and selfie capture for the
+// VerifNer verification API, the React Native counterpart of @verifner/web.
+export { VerifNerFlow, type VerifNerFlowProps } from './ui/VerifNerFlow';
+export { createClient, NetworkError, PRECHECK_TIMEOUT_MS, type Client, type ClientOptions, type UploadFiles, type UploadOptions, type VerifyOutcome } from './api/client';
+export type { ApiError, Branding, ClientSession, ImageFile, PrecheckIssue, Verdict, VerificationResult } from './api/types';
+export type { CameraAdapter, CameraHandle, CameraViewProps, Facing } from './camera/types';
+export { prepareUpload, probeQuality, MAX_EDGE, TARGET_BYTES } from './camera/process';
+export type { DocumentType, Step } from './core/flow';
+export { assess, sharpness, glare, brightness, toGray, Stability, QUALITY, type FrameQuality } from './core/quality';
+export { GUIDES, CROP_MARGIN, cropRegion, guideRect, type Guide } from './core/guides';
+export { t, type Lang } from './i18n';
+
+export const version = '0.1.0-alpha.0';

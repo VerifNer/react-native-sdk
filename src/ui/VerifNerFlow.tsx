@@ -1,0 +1,721 @@
+// <VerifNerFlow>: the capture flow an app drops into a screen. The app never
+// holds a secret: its server opened a session with the secret key and passed
+// the app `{ id, client_token }`; everything here uploads with that alone.
+//
+//   <VerifNerFlow sessionId={id} clientToken={token} apiUrl="https://api.verifner.com"
+//     camera={visionCamera} onComplete={(r) => …} onExit={() => navigation.goBack()} />
+//
+// The screens follow @verifner/web and design/sdk.md: welcome, document, how
+// to prepare it, the camera, a check of each photo, the selfie, then sending.
+// Every screen says what to do in one sentence, and every error says what to
+// do next.
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { BackHandler, Image, Linking, Pressable, StyleSheet, useColorScheme, View, type StyleProp, type ViewStyle } from 'react-native';
+import { createClient, NetworkError } from '../api/client';
+import type { Branding, ImageFile, PrecheckIssue, VerificationResult } from '../api/types';
+import type { CameraAdapter } from '../camera/types';
+import { prepareUpload } from '../camera/process';
+import { firstScreen, nextAfter, share as shareOf, type Doc, type DocumentType, type Kind, type ScreenKey, type Step } from '../core/flow';
+import { failureFor, precheckMessage, type Failure } from '../core/outcome';
+import { palette as makePalette } from '../core/theme';
+import { t, type Key, type Lang } from '../i18n';
+import { CameraScreen } from './CameraScreen';
+import { FLIP_ILLUSTRATION, I, NIGER_FLAG, SELFIE_ILLUSTRATION, documentIllustration } from './icons';
+import { Button, Disc, FlowContext, Illustration, Label, Logo, Page, Privacy, s, Spinner, Tips, Txt, useFlow } from './kit';
+import { Svg } from './Svg';
+
+export interface VerifNerFlowProps {
+  sessionId: string;
+  clientToken: string;
+  /** Origin of the VerifNer API, e.g. https://api.verifner.com */
+  apiUrl: string;
+  /** The camera library, e.g. `visionCamera` from `@verifner/react-native/vision-camera`. */
+  camera: CameraAdapter;
+  lang?: Lang;
+  /** Skip the document picker. */
+  documentType?: DocumentType;
+  /** Ask for a selfie (default true). */
+  selfie?: boolean;
+  theme?: 'light' | 'dark' | 'auto';
+  /** A font family registered in the app; the system font otherwise. */
+  fontFamily?: string;
+  /** Show the person the verdict at the end, without its reasons. Default false: they see "verification sent" and your server decides what comes next. */
+  showVerdict?: boolean;
+  /** Documents take themselves once the view is sharp and steady. Default false: the person taps the shutter, which lights up when the view is right. */
+  autoCapture?: boolean;
+  /** Check each document photo with VerifNer's vision model and say what to fix before confirming. Advice only. Default true. */
+  precheck?: boolean;
+  /** Look of the flow; by default the one the API sends with the session. */
+  branding?: Branding;
+  /**
+   * Offer photos from the gallery for the document (never the selfie), e.g.
+   * with react-native-image-picker. Resolve null when the person cancels.
+   */
+  pickImage?: () => Promise<ImageFile | null>;
+  onComplete?: (result: VerificationResult) => void;
+  onError?: (error: { code: string; message: string }) => void;
+  /** Fires on each step change, for analytics. */
+  onStep?: (step: Step) => void;
+  /** Leave the flow: shows a close button on the last screen and on errors, and handles Android's back on the first screen. */
+  onExit?: () => void;
+  style?: StyleProp<ViewStyle>;
+}
+
+type PageScreen = 'welcome' | 'document' | 'prepare' | 'flip' | 'selfiePrep';
+type Overlay =
+  | { name: 'camera'; kind: Kind }
+  | { name: 'review'; kind: Kind; image: ImageFile }
+  | { name: 'processing' }
+  | { name: 'sending' }
+  | { name: 'result'; result: VerificationResult }
+  | { name: 'error'; failure: Failure };
+
+export function VerifNerFlow(props: VerifNerFlowProps) {
+  const { sessionId, clientToken, apiUrl, camera, documentType, selfie = true, theme = 'auto', showVerdict = false, autoCapture = false, precheck = true, pickImage } = props;
+  const client = useMemo(() => createClient({ apiUrl, sessionId, clientToken }), [apiUrl, sessionId, clientToken]);
+  const systemDark = useColorScheme() === 'dark';
+
+  const [lang, setLang] = useState<Lang>(props.lang ?? 'fr');
+  const [brand, setBrand] = useState<Branding | null>(props.branding ?? null);
+  const [mode, setMode] = useState<'live' | 'test' | null>(null);
+  const [training, setTraining] = useState(false);
+  const [doc, setDoc] = useState<Doc>(documentType ?? 'cni');
+  const [page, setPage] = useState<PageScreen>(props.branding?.show_welcome === false ? firstScreen(documentType) : 'welcome');
+  const [overlay, setOverlay] = useState<Overlay | null>(null);
+  const history = useRef<PageScreen[]>([]);
+  const shots = useRef<Partial<Record<Kind, ImageFile>>>({});
+  const alive = useRef(true);
+
+  // The latest callbacks, without making every handler depend on them.
+  const cb = useRef(props);
+  cb.current = props;
+
+  const pal = useMemo(() => makePalette(theme, systemDark, brand), [theme, systemDark, brand]);
+  const T = useCallback((k: Key) => t(lang, k), [lang]);
+  const pathOpts = { showWelcome: brand?.show_welcome !== false, documentType, doc, selfie };
+  const share = (k: ScreenKey) => shareOf(pathOpts, k);
+
+  // ── Navigation ──────────────────────────────────────────────────────────
+  // The page on screen, readable synchronously (updaters must stay pure).
+  const pageRef = useRef(page);
+  pageRef.current = page;
+  const show = useCallback((next: PageScreen, remember = true) => {
+    if (remember) history.current.push(pageRef.current);
+    setPage(next);
+    setOverlay(null);
+  }, []);
+
+  const goBack = useCallback(() => {
+    const prev = history.current.pop();
+    if (prev) {
+      setPage(prev);
+      setOverlay(null);
+      return true;
+    }
+    return false;
+  }, []);
+
+  const fail = useCallback(
+    (f: Failure) => {
+      setOverlay({ name: 'error', failure: f });
+      cb.current.onError?.({ code: f.code, message: T(f.text) });
+    },
+    [T],
+  );
+
+  // ── The session check ─────────────────────────────────────────────────
+  const preflight = useCallback(async () => {
+    try {
+      const sess = await client.session();
+      if (!alive.current) return;
+      setMode(sess.mode);
+      setTraining(sess.training === true);
+      if (!cb.current.branding && sess.branding) {
+        setBrand(sess.branding);
+        if (sess.branding.show_welcome === false) setPage((cur) => (cur === 'welcome' ? firstScreen(documentType) : cur));
+      }
+      if (sess.status !== 'pending') fail(failureFor(`session_${sess.status}`));
+    } catch (e) {
+      if (!alive.current) return;
+      if (e instanceof NetworkError) fail({ ...failureFor('network'), retry: 'session' });
+      else fail(failureFor('session_invalid'));
+    }
+  }, [client, documentType, fail]);
+
+  useEffect(() => {
+    alive.current = true;
+    void preflight();
+    return () => {
+      alive.current = false;
+    };
+  }, [preflight]);
+
+  // ── Steps reported to the app ─────────────────────────────────────────
+  const step: Step = overlay
+    ? overlay.name === 'camera'
+      ? overlay.kind
+      : overlay.name === 'review' || overlay.name === 'processing'
+        ? 'review'
+        : overlay.name === 'sending'
+          ? 'uploading'
+          : overlay.name
+    : page === 'welcome'
+      ? 'intro'
+      : page === 'document'
+        ? 'document'
+        : 'prepare';
+  useEffect(() => {
+    cb.current.onStep?.(step);
+  }, [step]);
+
+  // ── Camera, gallery, review ───────────────────────────────────────────
+  /** The photo being taken, for a retry from an error screen. */
+  const lastKind = useRef<Kind>('front');
+  const openCamera = useCallback(
+    async (kind: Kind) => {
+      lastKind.current = kind;
+      const ok = await camera.requestPermission().catch(() => false);
+      if (!alive.current) return;
+      if (!ok) return fail(failureFor('camera_denied'));
+      setOverlay({ name: 'camera', kind });
+    },
+    [camera, fail],
+  );
+
+  const fromGallery = useCallback(
+    async (kind: Kind) => {
+      if (!pickImage || kind === 'selfie') return;
+      lastKind.current = kind;
+      let picked: ImageFile | null;
+      try {
+        picked = await pickImage();
+      } catch {
+        picked = null;
+      }
+      if (!picked || !alive.current) return;
+      setOverlay({ name: 'processing' });
+      try {
+        const image = await prepareUpload(picked);
+        if (alive.current) setOverlay({ name: 'review', kind, image });
+      } catch {
+        if (alive.current) fail(failureFor('file_unreadable'));
+      }
+    },
+    [pickImage, fail],
+  );
+
+  // ── Sending ───────────────────────────────────────────────────────────
+  const [progress, setProgress] = useState(0);
+  const [retrying, setRetrying] = useState(false);
+  const send = useCallback(async () => {
+    history.current = [];
+    setProgress(0);
+    setRetrying(false);
+    setOverlay({ name: 'sending' });
+    const { front, back, selfie: face } = shots.current;
+    if (!front) return fail(failureFor('unreadable'));
+    try {
+      const out = await client.verify(
+        { front, back, selfie: face },
+        {
+          onProgress: (f) => {
+            if (!alive.current) return;
+            setProgress(f);
+            if (f >= 1) setRetrying(false);
+          },
+          onRetry: () => alive.current && setRetrying(true),
+        },
+      );
+      if (!alive.current) return;
+      if (out.ok) {
+        setOverlay({ name: 'result', result: out.result });
+        cb.current.onComplete?.(out.result);
+        return;
+      }
+      fail(failureFor(out.error.code));
+    } catch {
+      if (alive.current) fail(failureFor('network'));
+    }
+  }, [client, fail]);
+
+  const confirm = useCallback(
+    (kind: Kind, image: ImageFile) => {
+      shots.current[kind] = image;
+      const n = nextAfter(kind, doc, selfie);
+      if (n === 'send') void send();
+      else show(n);
+    },
+    [doc, selfie, send, show],
+  );
+
+  const retry = useCallback(
+    (f: Failure) => {
+      switch (f.retry) {
+        case 'retake':
+          shots.current = {};
+          history.current = [];
+          return show('prepare', false);
+        case 'camera':
+          return void openCamera(lastKind.current);
+        case 'send':
+          return void send();
+        case 'page':
+          return setOverlay(null);
+        case 'session':
+          setOverlay(null);
+          return void preflight();
+      }
+    },
+    [openCamera, preflight, send, show],
+  );
+
+  // ── Android back ──────────────────────────────────────────────────────
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (overlay) {
+        if (overlay.name === 'camera' || overlay.name === 'review') {
+          setOverlay(null);
+          return true;
+        }
+        if (overlay.name === 'sending' || overlay.name === 'processing') return true;
+        if (cb.current.onExit) cb.current.onExit();
+        return true;
+      }
+      if (goBack()) return true;
+      if (cb.current.onExit) {
+        cb.current.onExit();
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [overlay, goBack]);
+
+  // ── Render ────────────────────────────────────────────────────────────
+  const ctx = useMemo(
+    () => ({ palette: pal, lang, fontFamily: props.fontFamily, showSecured: brand?.show_secured !== false, showProgress: brand?.show_progress !== false, branded: !!brand }),
+    [pal, lang, props.fontFamily, brand],
+  );
+  const back = history.current.length > 0 ? () => void goBack() : undefined;
+  const closeButton = props.onExit ? <Button label={T('close')} onPress={props.onExit} primary={false} /> : null;
+
+  let body: ReactNode;
+  if (overlay?.name === 'camera') {
+    body = (
+      <CameraScreen
+        camera={camera}
+        kind={overlay.kind}
+        doc={overlay.kind === 'back' ? 'cni' : doc}
+        autoCapture={autoCapture}
+        onGallery={pickImage && overlay.kind !== 'selfie' ? () => void fromGallery(overlay.kind) : undefined}
+        onBack={() => setOverlay(null)}
+        onCaptured={(image) => setOverlay({ name: 'review', kind: overlay.kind, image })}
+        onError={(code) => fail(failureFor(code))}
+      />
+    );
+  } else if (overlay?.name === 'review') {
+    body = (
+      <Review
+        key={overlay.image.uri}
+        kind={overlay.kind}
+        image={overlay.image}
+        share={share(overlay.kind === 'selfie' ? 'selfie' : overlay.kind)}
+        precheck={precheck && overlay.kind !== 'selfie' ? (side) => client.precheck(overlay.image, doc, side) : null}
+        onRetake={() => void openCamera(overlay.kind)}
+        onConfirm={() => confirm(overlay.kind, overlay.image)}
+      />
+    );
+  } else if (overlay?.name === 'processing') {
+    body = (
+      <Page share={share('front')} middle>
+        <Spinner />
+      </Page>
+    );
+  } else if (overlay?.name === 'sending') {
+    body = <Sending progress={progress} retrying={retrying} />;
+  } else if (overlay?.name === 'result') {
+    body = <Result result={overlay.result} showVerdict={showVerdict} appName={brand?.app_name} foot={closeButton} />;
+  } else if (overlay?.name === 'error') {
+    const f = overlay.failure;
+    body = (
+      <Page share={0} hideBar middle foot={
+        <>
+          {f.retry ? <Button label={T('retry')} icon={I.retry} onPress={() => retry(f)} /> : null}
+          {f.code === 'camera_denied' ? <Button label={T('openSettings')} primary={false} onPress={() => void Linking.openSettings()} /> : null}
+          {closeButton}
+        </>
+      }>
+        <Disc xml={f.retry ? I.retry : I.alert} tone="bad" />
+        <Txt style={[s.title, { color: pal.titleColor, textAlign: 'center' }]} accessibilityRole="header">
+          {T(f.title)}
+        </Txt>
+        <Txt style={[s.help, { color: pal.mid, textAlign: 'center' }]}>{T(f.text)}</Txt>
+      </Page>
+    );
+  } else if (page === 'welcome') {
+    body = (
+      <Welcome
+        mode={mode}
+        training={training}
+        brand={brand}
+        selfie={selfie}
+        onLang={() => setLang((l) => (l === 'fr' ? 'en' : 'fr'))}
+        onStart={() => show(firstScreen(documentType))}
+      />
+    );
+  } else if (page === 'document') {
+    body = <ChooseDocument share={share('document')} onBack={back} doc={doc} allowPassport={documentType !== 'cni'} training={training} onPick={setDoc} onContinue={() => show('prepare')} />;
+  } else if (page === 'prepare') {
+    body = <Prepare share={share('prepare')} onBack={back} doc={doc} onShoot={() => void openCamera('front')} onUpload={pickImage ? () => void fromGallery('front') : undefined} />;
+  } else if (page === 'flip') {
+    body = (
+      <Page share={share('flip')} onBack={back} title={T('flipTitle')} help={T('flipHelp')} foot={<Button label={T('shootBack')} icon={I.camera} onPress={() => void openCamera('back')} />}>
+        <Illustration xml={FLIP_ILLUSTRATION} />
+        <Illustration xml={documentIllustration('back')} />
+        {pickImage ? <UploadTile onPress={() => void fromGallery('back')} /> : null}
+      </Page>
+    );
+  } else {
+    body = (
+      <Page
+        share={share('selfiePrep')}
+        onBack={back}
+        title={T('selfieTitle')}
+        help={T('selfieHelp')}
+        foot={
+          <>
+            <Privacy training={training} />
+            <Button label={T('takeSelfie')} icon={I.camera} onPress={() => void openCamera('selfie')} />
+          </>
+        }
+      >
+        <Illustration xml={SELFIE_ILLUSTRATION} />
+        <Tips
+          items={[
+            [I.sun, 'tipFaceLight'],
+            [I.glasses, 'tipNoGlasses'],
+            [I.user, 'tipAlone'],
+            [I.eye, 'tipLook'],
+          ]}
+        />
+      </Page>
+    );
+  }
+
+  return (
+    <FlowContext.Provider value={ctx}>
+      <View style={[{ flex: 1, backgroundColor: overlay?.name === 'camera' ? '#070506' : pal.bg }, props.style]}>{body}</View>
+    </FlowContext.Provider>
+  );
+}
+
+// ── 1. Welcome ────────────────────────────────────────────────────────────
+function Welcome({ mode, training, brand, selfie, onLang, onStart }: { mode: 'live' | 'test' | null; training: boolean; brand: Branding | null; selfie: boolean; onLang: () => void; onStart: () => void }) {
+  const { palette, T, lang } = useFlow();
+  const tx = brand?.texts;
+  const end = (
+    <>
+      {mode === 'test' ? (
+        <View style={[w.chip, { backgroundColor: palette.warnTint }]}>
+          <Txt style={[w.chipText, { color: palette.warn }]}>{T('testMode').toUpperCase()}</Txt>
+        </View>
+      ) : null}
+      <Pressable accessibilityRole="button" accessibilityLabel={lang === 'fr' ? 'English' : 'Français'} onPress={onLang} style={[w.lang, { borderColor: palette.border, backgroundColor: palette.bg }]}>
+        <Svg xml={I.globe} palette={palette} width={17} />
+        <Txt style={w.langText}>{lang === 'fr' ? 'FR' : 'EN'}</Txt>
+      </Pressable>
+    </>
+  );
+  const step = (icon: string, title: Key, sub: Key, last: boolean) => (
+    <View style={[w.stepRow, last && { paddingBottom: 0 }]}>
+      {!last ? <View style={[w.stepLine, { backgroundColor: palette.border }]} /> : null}
+      <View style={[w.stepIcon, { backgroundColor: palette.accTint }]}>
+        <Svg xml={icon} palette={palette} color={palette.acc} width={24} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Txt style={w.stepTitle}>{T(title)}</Txt>
+        <Txt style={[w.stepSub, { color: palette.mid }]}>{T(sub)}</Txt>
+      </View>
+    </View>
+  );
+  return (
+    <Page share={0} end={end} center foot={<><Consent training={training} brand={brand} /><Button label={tx?.start || T('start')} onPress={onStart} /></>}>
+      <Logo uri={brand?.logo} name={brand?.app_name} />
+      <Txt style={[s.title, { color: palette.titleColor, textAlign: 'center' }]} accessibilityRole="header">
+        {tx?.welcome_title || T('welcomeTitle')}
+      </Txt>
+      <Txt style={[s.help, { color: palette.mid, textAlign: 'center' }]}>{tx?.welcome_help || T('welcomeHelp')}</Txt>
+      <View style={[w.pill, { borderColor: palette.border }]}>
+        <Svg xml={I.clock} palette={palette} color={palette.mid} width={17} />
+        <Txt style={[w.pillText, { color: palette.mid }]}>{T('duration')}</Txt>
+      </View>
+      <View style={w.steps}>
+        {step(I.card, 'stepDoc', 'stepDocSub', !selfie)}
+        {selfie ? step(I.face, 'stepSelfie', 'stepSelfieSub', true) : null}
+      </View>
+    </Page>
+  );
+}
+
+function Consent({ training, brand }: { training: boolean; brand: Branding | null }) {
+  const { palette, T } = useFlow();
+  const app = brand?.app_name?.trim();
+  const text = app ? T('consentBrand').replace('{app}', app) + (training ? ` ${T('trainingExtra')}` : '') : T(training ? 'consentTraining' : 'consent');
+  // A branded flow links the organisation's policy; VerifNer's own explains the training copy.
+  const url = app ? brand?.privacy_url || null : training ? 'https://docs.verifner.com/reference/data-retention' : null;
+  return (
+    <Txt style={[w.consent, { color: palette.mid }]}>
+      {text}
+      {url ? ' ' : null}
+      {url ? (
+        <Txt style={{ color: palette.acc, fontWeight: '500', textDecorationLine: 'underline' }} accessibilityRole="link" onPress={() => void Linking.openURL(url)}>
+          {app ? T('privacyPolicy') : T('learnMore')}
+        </Txt>
+      ) : null}
+    </Txt>
+  );
+}
+
+// ── 2. Which document ─────────────────────────────────────────────────────
+function ChooseDocument({ share, onBack, doc, allowPassport, training, onPick, onContinue }: { share: number; onBack?: (() => void) | undefined; doc: Doc; allowPassport: boolean; training: boolean; onPick: (d: Doc) => void; onContinue: () => void }) {
+  const { palette, T } = useFlow();
+  const option = (dt: Doc, icon: string, title: Key, sub: Key) => {
+    const on = doc === dt;
+    return (
+      <Pressable
+        key={dt}
+        accessibilityRole="radio"
+        accessibilityState={{ checked: on }}
+        onPress={() => onPick(dt)}
+        style={[w.option, { backgroundColor: on ? palette.accTint : palette.surface, borderColor: on ? palette.acc : 'transparent', borderRadius: palette.radius === 4 ? 4 : 14 }]}
+      >
+        <Svg xml={icon} palette={palette} width={24} />
+        <View style={{ flex: 1 }}>
+          <Txt style={w.optTitle}>{T(title)}</Txt>
+          <Txt style={[w.optSub, { color: palette.mid }]}>{T(sub)}</Txt>
+        </View>
+        <View style={[w.radio, { borderColor: on ? palette.acc : palette.soft }]}>{on ? <View style={[w.radioDot, { backgroundColor: palette.acc }]} /> : null}</View>
+      </Pressable>
+    );
+  };
+  return (
+    <Page share={share} onBack={onBack} title={T('docTitle')} help={T('docHelp')} foot={<><Privacy training={training} /><Button label={T('continue')} onPress={onContinue} /></>}>
+      <Label>{T('countryLabel')}</Label>
+      <View style={[w.option, { backgroundColor: palette.surface, borderRadius: palette.radius === 4 ? 4 : 14 }]}>
+        <Svg xml={NIGER_FLAG} palette={palette} width={30} height={20} />
+        <Txt style={[w.optTitle, { flex: 1 }]}>{T('niger')}</Txt>
+      </View>
+      <Label>{T('typeLabel')}</Label>
+      <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
+        {option('cni', I.card, 'cni', 'cniSub')}
+        {option('cni_old', I.passport, 'cniOld', 'cniOldSub')}
+        {allowPassport ? option('passport', I.passport, 'passport', 'passportSub') : null}
+      </View>
+    </Page>
+  );
+}
+
+// ── 3. How to prepare the document ────────────────────────────────────────
+function Prepare({ share, onBack, doc, onShoot, onUpload }: { share: number; onBack?: (() => void) | undefined; doc: Doc; onShoot: () => void; onUpload?: (() => void) | undefined }) {
+  const { palette, T } = useFlow();
+  const passport = doc === 'passport';
+  const old = doc === 'cni_old';
+  const pill = (icon: ReactNode, label: string) => (
+    <View style={[w.summary, { backgroundColor: palette.surface, borderRadius: palette.radius === 4 ? 4 : 12 }]}>
+      {icon}
+      <Txt style={w.summaryText} numberOfLines={1}>
+        {label}
+      </Txt>
+    </View>
+  );
+  return (
+    <Page
+      share={share}
+      onBack={onBack}
+      title={T('prepTitle')}
+      help={T(passport ? 'prepHelpPassport' : old ? 'prepHelpOld' : 'prepHelpCni')}
+      foot={<Button label={T(passport ? 'shootPassport' : old ? 'shootOld' : 'shootFront')} icon={I.camera} onPress={onShoot} />}
+    >
+      <View style={{ flexDirection: 'row', gap: 10, marginTop: 22 }}>
+        {pill(<Svg xml={NIGER_FLAG} palette={palette} width={26} height={18} />, T('niger'))}
+        {pill(<Svg xml={passport || old ? I.passport : I.card} palette={palette} width={22} />, T(passport ? 'passport' : old ? 'cniOld' : 'cni'))}
+      </View>
+      <Illustration xml={documentIllustration(doc)} />
+      <Tips
+        items={[
+          [I.sun, 'tipLight'],
+          [I.flat, 'tipFlat'],
+          [I.corners, 'tipCorners'],
+          [I.sparkle, 'tipGlare'],
+        ]}
+      />
+      {onUpload ? <UploadTile onPress={onUpload} /> : null}
+    </Page>
+  );
+}
+
+function UploadTile({ onPress }: { onPress: () => void }) {
+  const { palette, T } = useFlow();
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={[w.tile, { borderColor: palette.dark ? '#4a505b' : '#b7b7b7', borderRadius: palette.radius === 4 ? 4 : 14 }]}>
+      <View style={[w.tileIcon, { backgroundColor: palette.surface }]}>
+        <Svg xml={I.upload} palette={palette} width={22} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Txt style={w.optTitle}>{T('uploadTile')}</Txt>
+        <Txt style={[w.optSub, { color: palette.mid }]}>{T('uploadSub')}</Txt>
+      </View>
+    </Pressable>
+  );
+}
+
+// ── 5. Check the photo ────────────────────────────────────────────────────
+function Review({ kind, image, share, precheck, onRetake, onConfirm }: { kind: Kind; image: ImageFile; share: number; precheck: ((side: 'front' | 'back') => Promise<PrecheckIssue | 'ok' | null>) | null; onRetake: () => void; onConfirm: () => void }) {
+  const { palette, T } = useFlow();
+  const side = kind === 'selfie' ? null : kind;
+  // undefined: waiting; null: no answer to give.
+  const [check, setCheck] = useState<PrecheckIssue | 'ok' | null | undefined>(precheck && side ? undefined : null);
+  // Once per photo: the screen is keyed by the image, and the parent hands a new function on every render.
+  const run = useRef(precheck);
+  useEffect(() => {
+    if (!run.current || !side) return;
+    let live = true;
+    void run.current(side).then((r) => live && setCheck(r));
+    return () => {
+      live = false;
+    };
+  }, [side]);
+  const warn = check !== undefined && check !== null && check !== 'ok';
+  const checks: [string, Key][] =
+    kind === 'selfie'
+      ? [
+          [I.check, 'chkFace'],
+          [I.check, 'chkAlone'],
+        ]
+      : [
+          [I.check, 'chkSharp'],
+          [I.check, 'chkCorners'],
+          [I.check, 'chkGlare'],
+        ];
+  return (
+    <Page
+      share={share}
+      title={T('reviewTitle')}
+      help={T('reviewHelp')}
+      foot={
+        <View style={s.btns}>
+          {/* A warning makes retaking the suggested action; confirming still works. */}
+          <Button label={T('retake')} onPress={onRetake} primary={warn} />
+          <Button label={T('confirm')} onPress={onConfirm} primary={!warn} />
+        </View>
+      }
+    >
+      <View style={[w.shot, { borderRadius: palette.radius === 4 ? 4 : 16 }]}>
+        <Image source={{ uri: image.uri }} style={{ width: '100%', aspectRatio: image.width / image.height, maxHeight: 300 }} resizeMode="contain" />
+      </View>
+      {check === undefined ? (
+        <View style={[w.pc, { backgroundColor: palette.surface }]}>
+          <Spinner />
+          <Txt style={[w.pcText, { color: palette.mid }]}>{T('pcChecking')}</Txt>
+        </View>
+      ) : check !== null && side ? (
+        <View style={[w.pc, { backgroundColor: check === 'ok' ? palette.okTint : palette.warnTint }]}>
+          <View style={[w.pcIcon, { backgroundColor: check === 'ok' ? palette.ok : palette.warn }]}>
+            <Svg xml={check === 'ok' ? I.check : I.alert} palette={palette} color="#ffffff" width={16} />
+          </View>
+          <Txt style={[w.pcText, { color: check === 'ok' ? palette.ok : palette.warn }]}>{T(check === 'ok' ? 'pcOk' : precheckMessage(check, side))}</Txt>
+        </View>
+      ) : null}
+      <Tips items={checks} variant="remind" />
+    </Page>
+  );
+}
+
+// ── 8. Sending ────────────────────────────────────────────────────────────
+function Sending({ progress, retrying }: { progress: number; retrying: boolean }) {
+  const { palette, T } = useFlow();
+  const sent = progress >= 1;
+  const row = (label: Key, state: 'done' | 'now' | 'todo') => (
+    <View style={w.todoRow}>
+      <View style={[w.todoDot, { backgroundColor: state === 'done' ? palette.ok : 'transparent', borderColor: state === 'todo' ? palette.border : state === 'now' ? palette.acc : palette.ok }]}>
+        {state === 'done' ? <Svg xml={I.check} palette={palette} color="#ffffff" width={14} /> : null}
+      </View>
+      <Txt style={[w.todoText, { color: state === 'todo' ? palette.soft : palette.text }]}>{T(label)}</Txt>
+    </View>
+  );
+  return (
+    <Page share={100} hideBar middle>
+      <Spinner />
+      <Txt style={[s.title, { color: palette.titleColor, textAlign: 'center', marginTop: 24 }]} accessibilityRole="header">
+        {T('sending')}
+      </Txt>
+      <Txt style={[s.help, { color: palette.mid, textAlign: 'center' }]}>{T('sendingHelp')}</Txt>
+      <View style={[w.progress, { backgroundColor: palette.border }]}>
+        <View style={{ width: `${Math.round(progress * 100)}%`, height: '100%', backgroundColor: palette.acc, borderRadius: 999 }} />
+      </View>
+      <View style={w.todo}>
+        {row('sendPhotos', sent ? 'done' : 'now')}
+        {row('analyse', sent ? 'now' : 'todo')}
+      </View>
+      {retrying ? <Txt style={[w.note, { color: palette.warn }]}>{T('network')}</Txt> : null}
+    </Page>
+  );
+}
+
+// ── 9. Result ─────────────────────────────────────────────────────────────
+function Result({ result, showVerdict, appName, foot }: { result: VerificationResult; showVerdict: boolean; appName?: string | undefined; foot: ReactNode }) {
+  const { palette, T } = useFlow();
+  const [tone, icon, title, help]: ['ok' | 'warn' | 'bad', string, Key, Key] = !showVerdict
+    ? ['ok', I.check, 'doneTitle', 'doneHelp']
+    : result.verdict === 'verified'
+      ? ['ok', I.check, 'verified', 'verifiedHelp']
+      : result.verdict === 'review'
+        ? ['warn', I.hourglass, 'review', 'reviewHint']
+        : ['bad', I.alert, 'rejected', 'rejectedHelp'];
+  const app = appName?.trim();
+  const helpText = help === 'doneHelp' && app ? T('doneHelpApp').replace('{app}', app) : T(help);
+  return (
+    <Page share={100} hideBar middle foot={foot}>
+      <Disc xml={icon} tone={tone} />
+      <Txt style={[s.title, { color: palette.titleColor, textAlign: 'center' }]} accessibilityRole="header">
+        {T(title)}
+      </Txt>
+      <Txt style={[s.help, { color: palette.mid, textAlign: 'center' }]}>{helpText}</Txt>
+    </Page>
+  );
+}
+
+const w = StyleSheet.create({
+  chip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
+  chipText: { fontSize: 12, fontWeight: '700', letterSpacing: 0.7 },
+  lang: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 12, borderWidth: 1, borderRadius: 999 },
+  langText: { fontSize: 14, fontWeight: '600' },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 36, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, marginTop: 18 },
+  pillText: { fontSize: 15, fontWeight: '600' },
+  steps: { marginTop: 28, width: '100%' },
+  stepRow: { flexDirection: 'row', gap: 16, alignItems: 'flex-start', paddingBottom: 22 },
+  stepLine: { position: 'absolute', left: 23, top: 50, bottom: 4, width: 2, borderRadius: 2 },
+  stepIcon: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  stepTitle: { fontSize: 18, fontWeight: '700', marginTop: 2 },
+  stepSub: { fontSize: 15.5, marginTop: 2 },
+  consent: { fontSize: 14, textAlign: 'center', lineHeight: 20 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64, paddingVertical: 12, paddingHorizontal: 18, borderWidth: 1.5, borderColor: 'transparent' },
+  optTitle: { fontSize: 17, fontWeight: '700' },
+  optSub: { fontSize: 14.5, marginTop: 1 },
+  radio: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  radioDot: { width: 12, height: 12, borderRadius: 6 },
+  summary: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingVertical: 10, paddingHorizontal: 14 },
+  summaryText: { fontSize: 15.5, fontWeight: '600', flexShrink: 1 },
+  tile: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 14, paddingVertical: 14, paddingHorizontal: 16, borderWidth: 1.5, borderStyle: 'dashed' },
+  tileIcon: { width: 48, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  shot: { marginTop: 20, overflow: 'hidden', backgroundColor: '#000', alignItems: 'center' },
+  pc: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 16, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14 },
+  pcIcon: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  pcText: { fontSize: 15.5, fontWeight: '600', lineHeight: 21, flexShrink: 1 },
+  progress: { width: '100%', maxWidth: 320, height: 6, borderRadius: 999, overflow: 'hidden', marginTop: 28 },
+  todo: { marginTop: 24, gap: 14, alignSelf: 'center' },
+  todoRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  todoDot: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  todoText: { fontSize: 16, fontWeight: '600' },
+  note: { marginTop: 18, fontSize: 15, textAlign: 'center' },
+});

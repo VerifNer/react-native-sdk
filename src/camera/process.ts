@@ -1,0 +1,69 @@
+// Image work on the phone, through @react-native-community/image-editor:
+// crop a document to its guide, scale to 1600 px and re-encode to about
+// 300 KB for 3G (the same budget as @verifner/web), and make the small probes
+// the live quality gate scores.
+import ImageEditor from '@react-native-community/image-editor';
+import type { ImageFile } from '../api/types';
+import { cropRegion, fitWithin, type Guide, type Rect, type Size } from '../core/guides';
+import { base64ToBytes, jpegToGray } from '../core/pixels';
+import { assess, type FrameQuality } from '../core/quality';
+
+/** Long edge of an upload: what the API normalises to, so nothing the model uses is lost. */
+export const MAX_EDGE = 1600;
+export const TARGET_BYTES = 300 * 1024;
+/** 0.6 is the floor below which the MRZ starts to smear. */
+export const QUALITY_STEPS = [0.85, 0.75, 0.65, 0.6] as const;
+/** Width of a quality probe; `QUALITY.minSharpness` is measured at about this size. */
+export const PROBE_WIDTH = 320;
+
+const whole = (img: Size): Rect => ({ x: 0, y: 0, width: img.width, height: img.height });
+
+/**
+ * The upload for a capture: the region under the guide when `stage` and
+ * `guide` are given (documents shot with the camera), else the whole image
+ * (the selfie, a photo from the gallery).
+ */
+export async function prepareUpload(img: ImageFile, crop?: { stage: Size; guide: Guide }): Promise<ImageFile> {
+  const region = crop ? cropRegion(crop.stage, img, crop.guide) : whole(img);
+  const displaySize = fitWithin(region, MAX_EDGE);
+  let out: ImageFile | null = null;
+  for (const quality of QUALITY_STEPS) {
+    const r = await ImageEditor.cropImage(img.uri, {
+      offset: { x: region.x, y: region.y },
+      size: { width: region.width, height: region.height },
+      displaySize,
+      resizeMode: 'stretch',
+      quality,
+      format: 'jpeg',
+    });
+    out = { uri: r.uri, width: r.width, height: r.height };
+    if (r.size <= TARGET_BYTES) break;
+  }
+  return out!;
+}
+
+/**
+ * Score a preview frame: the guide's region for a document, the oval's for a
+ * selfie, at probe size. Null when the frame cannot be read; the caller then
+ * treats the frame as unknown, never as bad.
+ */
+export async function probeQuality(frame: ImageFile, stage: Size, guide: Guide): Promise<FrameQuality | null> {
+  try {
+    const region = cropRegion(stage, frame, guide, 0);
+    const scale = Math.min(1, PROBE_WIDTH / region.width);
+    const r = await ImageEditor.cropImage(frame.uri, {
+      offset: { x: region.x, y: region.y },
+      size: { width: region.width, height: region.height },
+      displaySize: { width: Math.max(8, Math.round(region.width * scale)), height: Math.max(8, Math.round(region.height * scale)) },
+      resizeMode: 'stretch',
+      quality: 0.9,
+      format: 'jpeg',
+      includeBase64: true,
+    });
+    if (!r.base64) return null;
+    const g = jpegToGray(base64ToBytes(r.base64));
+    return assess(g.gray, g.width, g.height);
+  } catch {
+    return null;
+  }
+}
