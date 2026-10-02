@@ -1,0 +1,5 @@
+{
+  "main": "../lib/module/adapters/vision-camera.js",
+  "types": "../lib/typescript/adapters/vision-camera.d.ts",
+  "react-native": "../src/adapters/vision-camera.tsx"
+}
