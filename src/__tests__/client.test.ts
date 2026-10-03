@@ -1,0 +1,318 @@
+import assert from 'node:assert/strict';
+import { createClient, NetworkError } from '../api/client';
+
+const base = {
+  apiUrl: 'https://api.example.com/',
+  sessionId: 'ses_abc',
+  clientToken: 'vn_ct_tok',
+};
+
+/** React Native's FormData typings lack `keys`; Node's FormData has it. */
+const fields = (f: FormData) => [
+  ...(f as unknown as { keys(): Iterable<string> }).keys(),
+];
+
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+
+/** A scripted XMLHttpRequest: each send answers with the next step. */
+function fakeXhr(
+  steps: ({ status: number; body: unknown } | 'network' | 'timeout')[]
+) {
+  const sent: {
+    url: string;
+    headers: Record<string, string>;
+    form: FormData;
+  }[] = [];
+  const factory = () => {
+    const x = {
+      upload: {
+        onprogress: null as
+          | null
+          | ((e: {
+              lengthComputable: boolean;
+              loaded: number;
+              total: number;
+            }) => void),
+      },
+      onload: null as null | (() => void),
+      onerror: null as null | (() => void),
+      ontimeout: null as null | (() => void),
+      timeout: 0,
+      status: 0,
+      responseText: '',
+      url: '',
+      headers: {} as Record<string, string>,
+      open(_m: string, url: string) {
+        x.url = url;
+      },
+      setRequestHeader(k: string, v: string) {
+        x.headers[k] = v;
+      },
+      send(form: FormData) {
+        sent.push({ url: x.url, headers: x.headers, form });
+        const step = steps.shift();
+        setImmediate(() => {
+          if (step === 'network') return x.onerror?.();
+          if (step === 'timeout') return x.ontimeout?.();
+          if (!step) throw new Error('unexpected request');
+          x.upload.onprogress?.({
+            lengthComputable: true,
+            loaded: 50,
+            total: 100,
+          });
+          x.upload.onprogress?.({
+            lengthComputable: true,
+            loaded: 100,
+            total: 100,
+          });
+          x.status = step.status;
+          x.responseText = JSON.stringify(step.body);
+          x.onload?.();
+        });
+      },
+    };
+    return x as unknown as XMLHttpRequest;
+  };
+  return { factory, sent };
+}
+
+const result = {
+  id: 'vrf_abcdef',
+  verdict: 'verified',
+  score: 0.97,
+  document_type: 'cni',
+  latency_ms: 4200,
+  created_at: '2026-10-02T10:00:00.000Z',
+};
+
+test('session() reads the client view with the client token', async () => {
+  let seen: { url: string; auth: string | null } | null = null;
+  const vn = createClient({
+    ...base,
+    fetch: (async (url: string, init: RequestInit) => {
+      seen = { url, auth: new Headers(init.headers).get('authorization') };
+      return json(200, {
+        id: 'ses_abc',
+        mode: 'test',
+        status: 'pending',
+        document_type: null,
+        expires_at: '2026-10-02T10:15:00.000Z',
+        training: false,
+        branding: null,
+      });
+    }) as typeof fetch,
+  });
+  const s = await vn.session();
+  assert.equal(s.mode, 'test');
+  assert.deepEqual(seen, {
+    url: 'https://api.example.com/v1/sessions/ses_abc/client',
+    auth: 'Bearer vn_ct_tok',
+  });
+});
+
+test('session() surfaces the API error code, and a dropped connection as NetworkError', async () => {
+  const bad = createClient({
+    ...base,
+    fetch: (async () =>
+      json(401, {
+        error: {
+          code: 'unauthorized',
+          message: 'Unknown session or bad client token',
+        },
+      })) as typeof fetch,
+  });
+  await assert.rejects(
+    bad.session(),
+    (e: Error & { code?: string; status?: number }) =>
+      e.code === 'unauthorized' && e.status === 401
+  );
+  const down = createClient({
+    ...base,
+    fetch: (async () => {
+      throw new TypeError('Network request failed');
+    }) as typeof fetch,
+  });
+  await assert.rejects(down.session(), NetworkError);
+});
+
+test('precheck() maps the answer: ok, an issue, or null for anything else', async () => {
+  const answer = (status: number, body: unknown) =>
+    createClient({
+      ...base,
+      fetch: (async () => json(status, body)) as typeof fetch,
+    });
+  assert.equal(
+    await answer(200, { issue: null, checked: true }).precheck(
+      'file:///f.jpg',
+      'cni',
+      'front'
+    ),
+    'ok'
+  );
+  assert.equal(
+    await answer(200, { issue: 'wrong_side', checked: true }).precheck(
+      'file:///f.jpg',
+      'cni',
+      'front'
+    ),
+    'wrong_side'
+  );
+  assert.equal(
+    await answer(200, { issue: null, checked: false }).precheck(
+      'file:///f.jpg',
+      'cni',
+      'front'
+    ),
+    null
+  );
+  assert.equal(
+    await answer(200, { issue: 'something_new', checked: true }).precheck(
+      'file:///f.jpg',
+      'cni',
+      'front'
+    ),
+    null
+  );
+  assert.equal(
+    await answer(429, { error: { code: 'rate_limited' } }).precheck(
+      'file:///f.jpg',
+      'cni',
+      'front'
+    ),
+    null
+  );
+  const throws = createClient({
+    ...base,
+    fetch: (async () => {
+      throw new Error('offline');
+    }) as typeof fetch,
+  });
+  assert.equal(await throws.precheck('file:///f.jpg', 'cni', 'front'), null);
+});
+
+test('precheck() names the document and side in the query', async () => {
+  let url = '';
+  const vn = createClient({
+    ...base,
+    fetch: (async (u: string) => {
+      url = u;
+      return json(200, { issue: null, checked: true });
+    }) as typeof fetch,
+  });
+  await vn.precheck(
+    { uri: 'file:///b.jpg', width: 10, height: 10 },
+    'cni_old',
+    'back'
+  );
+  assert.equal(
+    url,
+    'https://api.example.com/v1/sessions/ses_abc/precheck?document=cni_old&side=back'
+  );
+});
+
+test('verify() uploads front, back and selfie and returns the result on 201', async () => {
+  const x = fakeXhr([{ status: 201, body: result }]);
+  const progress: number[] = [];
+  const vn = createClient({ ...base, xhr: x.factory });
+  const out = await vn.verify(
+    {
+      front: 'file:///front.jpg',
+      back: 'file:///back.jpg',
+      selfie: 'file:///selfie.jpg',
+    },
+    { onProgress: (f) => progress.push(f) }
+  );
+  assert.deepEqual(out, { ok: true, result });
+  assert.deepEqual(progress, [0.5, 1]);
+  assert.equal(x.sent.length, 1);
+  assert.equal(
+    x.sent[0]!.url,
+    'https://api.example.com/v1/sessions/ses_abc/verify'
+  );
+  assert.equal(x.sent[0]!.headers.authorization, 'Bearer vn_ct_tok');
+  assert.deepEqual(fields(x.sent[0]!.form), ['front', 'back', 'selfie']);
+});
+
+test('verify() retries 5xx and dropped connections, then succeeds', async () => {
+  const x = fakeXhr([
+    { status: 502, body: null },
+    'network',
+    { status: 201, body: result },
+  ]);
+  const retries: number[] = [];
+  const out = await createClient({ ...base, xhr: x.factory }).verify(
+    { front: 'file:///f.jpg' },
+    { retryDelayMs: 1, onRetry: (n) => retries.push(n) }
+  );
+  assert.equal(out.ok, true);
+  assert.deepEqual(retries, [1, 2]);
+  assert.deepEqual(fields(x.sent[0]!.form), ['front']);
+});
+
+test('verify() never retries a 4xx: the person must act', async () => {
+  const x = fakeXhr([
+    {
+      status: 422,
+      body: {
+        error: { code: 'unreadable', message: 'front image too blurred' },
+      },
+    },
+  ]);
+  const out = await createClient({ ...base, xhr: x.factory }).verify(
+    { front: 'file:///f.jpg' },
+    { retryDelayMs: 1 }
+  );
+  assert.deepEqual(out, {
+    ok: false,
+    status: 422,
+    error: { code: 'unreadable', message: 'front image too blurred' },
+  });
+  assert.equal(x.sent.length, 1);
+});
+
+test('verify() reports the last 5xx, or NetworkError when nothing got through', async () => {
+  const fivexx = fakeXhr([
+    { status: 500, body: null },
+    { status: 503, body: { error: { code: 'internal', message: 'down' } } },
+  ]);
+  const out = await createClient({ ...base, xhr: fivexx.factory }).verify(
+    { front: 'file:///f.jpg' },
+    { retryDelayMs: 1, attempts: 2 }
+  );
+  assert.deepEqual(out, {
+    ok: false,
+    status: 503,
+    error: { code: 'internal', message: 'down' },
+  });
+  const offline = fakeXhr(['network', 'timeout', 'network']);
+  await assert.rejects(
+    createClient({ ...base, xhr: offline.factory }).verify(
+      { front: 'file:///f.jpg' },
+      { retryDelayMs: 1 }
+    ),
+    NetworkError
+  );
+});
+
+test('a session that already has a verification answers 409 session_completed', async () => {
+  const x = fakeXhr([
+    {
+      status: 409,
+      body: {
+        error: {
+          code: 'session_completed',
+          message: 'This session already has a verification',
+        },
+      },
+    },
+  ]);
+  const out = await createClient({ ...base, xhr: x.factory }).verify({
+    front: 'file:///f.jpg',
+  });
+  assert.equal(out.ok, false);
+  if (!out.ok) assert.equal(out.error.code, 'session_completed');
+});

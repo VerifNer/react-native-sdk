@@ -1,6 +1,5 @@
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { luminance, palette } from '../src/core/theme';
+import { luminance, palette } from '../core/theme';
 
 test('luminance spans black to white', () => {
   assert.equal(luminance('#000000'), 0);
@@ -18,7 +17,11 @@ test('a brand colour sets the accent and readable text on it', () => {
   const light = palette('light', false, { color: '#ffd400' });
   assert.equal(light.acc, '#ffd400');
   assert.equal(light.onAcc, '#0b0c0e');
-  const deep = palette('light', false, { color: '#123456', radius: 'pill', title_color: true });
+  const deep = palette('light', false, {
+    color: '#123456',
+    radius: 'pill',
+    title_color: true,
+  });
   assert.equal(deep.onAcc, '#ffffff');
   assert.equal(deep.radius, 999);
   assert.equal(deep.titleColor, '#123456');

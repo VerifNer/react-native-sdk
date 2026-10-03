@@ -1,10 +1,15 @@
+/* eslint-disable no-bitwise -- pixel and base64 arithmetic */
 // Frame quality, pure functions over grayscale bytes. Ported unchanged from
-// @verifner/web (packages/sdk-web/src/quality.ts): the thresholds mirror the
+// @verifner/web: the thresholds mirror the
 // server's blur gate (Laplacian variance) so a frame the SDK accepts is one
 // the API will not reject as unreadable.
 
 /** Luma of an RGBA buffer, row-major, one byte per pixel. */
-export function toGray(rgba: Uint8ClampedArray | Uint8Array, width: number, height: number): Uint8Array {
+export function toGray(
+  rgba: Uint8ClampedArray | Uint8Array,
+  width: number,
+  height: number
+): Uint8Array {
   const out = new Uint8Array(width * height);
   for (let i = 0, p = 0; i < out.length; i++, p += 4) {
     out[i] = (rgba[p]! * 77 + rgba[p + 1]! * 150 + rgba[p + 2]! * 29) >> 8;
@@ -13,7 +18,11 @@ export function toGray(rgba: Uint8ClampedArray | Uint8Array, width: number, heig
 }
 
 /** Variance of the 3×3 Laplacian. Higher is sharper; flat images score near 0. */
-export function sharpness(gray: Uint8Array, width: number, height: number): number {
+export function sharpness(
+  gray: Uint8Array,
+  width: number,
+  height: number
+): number {
   if (width < 3 || height < 3) return 0;
   let sum = 0;
   let sumSq = 0;
@@ -22,7 +31,12 @@ export function sharpness(gray: Uint8Array, width: number, height: number): numb
     const row = y * width;
     for (let x = 1; x < width - 1; x++) {
       const i = row + x;
-      const l = 4 * gray[i]! - gray[i - 1]! - gray[i + 1]! - gray[i - width]! - gray[i + width]!;
+      const l =
+        4 * gray[i]! -
+        gray[i - 1]! -
+        gray[i + 1]! -
+        gray[i - width]! -
+        gray[i + width]!;
       sum += l;
       sumSq += l * l;
       n++;
@@ -61,11 +75,23 @@ export const QUALITY = {
   minBrightness: 40,
 } as const;
 
-export function assess(gray: Uint8Array, width: number, height: number, q = QUALITY): FrameQuality {
+export function assess(
+  gray: Uint8Array,
+  width: number,
+  height: number,
+  q = QUALITY
+): FrameQuality {
   const s = sharpness(gray, width, height);
   const g = glare(gray);
   const b = brightness(gray);
-  const problem = b < q.minBrightness ? 'dark' : g > q.maxGlare ? 'glare' : s < q.minSharpness ? 'blur' : null;
+  const problem =
+    b < q.minBrightness
+      ? 'dark'
+      : g > q.maxGlare
+        ? 'glare'
+        : s < q.minSharpness
+          ? 'blur'
+          : null;
   return { sharpness: s, glare: g, brightness: b, problem };
 }
 

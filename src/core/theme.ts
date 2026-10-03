@@ -1,4 +1,4 @@
-// Colours of the flow: the tokens of @verifner/web's styles.ts (light and
+// Colours of the flow: the tokens of @verifner/web (light and
 // dark), with an Entreprise branding laid on top.
 import type { Branding } from '../api/types';
 
@@ -81,11 +81,20 @@ export function luminance(hex: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-export const isHex = (c: unknown): c is string => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
+export const isHex = (c: unknown): c is string =>
+  typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
 
 /** `systemDark`: the phone's appearance, used when neither the option nor the branding sets a theme. */
-export function palette(theme: 'light' | 'dark' | 'auto', systemDark: boolean, brand: Branding | null): Palette {
-  const dark = brand?.theme ? brand.theme === 'dark' : theme === 'auto' ? systemDark : theme === 'dark';
+export function palette(
+  theme: 'light' | 'dark' | 'auto',
+  systemDark: boolean,
+  brand: Branding | null
+): Palette {
+  const dark = brand?.theme
+    ? brand.theme === 'dark'
+    : theme === 'auto'
+      ? systemDark
+      : theme === 'dark';
   const base = dark ? DARK : LIGHT;
   let acc = base.acc;
   let accTint = base.accTint;

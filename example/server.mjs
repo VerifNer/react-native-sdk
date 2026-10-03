@@ -8,7 +8,7 @@ const API = process.env.VERIFNER_API_URL ?? 'http://localhost:8080';
 const KEY = process.env.VERIFNER_API_KEY;
 const PORT = Number(process.env.PORT ?? 3000);
 if (!KEY) {
-  console.error('set VERIFNER_API_KEY to a vn_test_… key (npm run create-key in verifner-platform)');
+  console.error('set VERIFNER_API_KEY to a vn_test_… key (console → Clés API)');
   process.exit(1);
 }
 

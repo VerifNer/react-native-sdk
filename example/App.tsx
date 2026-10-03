@@ -4,7 +4,13 @@
 //
 // Android emulator: the host machine is 10.0.2.2, not localhost.
 import { useState } from 'react';
-import { ActivityIndicator, Button, SafeAreaView, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Button,
+  SafeAreaView,
+  Text,
+  View,
+} from 'react-native';
 import { VerifNerFlow, type VerificationResult } from '../src';
 import { visionCamera } from '../src/adapters/vision-camera';
 
@@ -31,7 +37,10 @@ export default function App() {
   async function finish(result: VerificationResult) {
     // The result in the app is for display; your server decides.
     const r = await fetch(`${SERVER}/kyc/session/${session!.sessionId}`);
-    const s = (await r.json()) as { status: string; result: { verdict: string } | null };
+    const s = (await r.json()) as {
+      status: string;
+      result: { verdict: string } | null;
+    };
     setDone(`${result.id}: ${s.result?.verdict ?? s.status}`);
   }
 
@@ -54,9 +63,21 @@ export default function App() {
   }
   return (
     <SafeAreaView style={{ flex: 1 }}>
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24 }}>
+      <View
+        style={{
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 16,
+          padding: 24,
+        }}
+      >
         {done ? <Text>{done}</Text> : null}
-        {loading ? <ActivityIndicator /> : <Button title="Vérifier mon identité" onPress={() => void start()} />}
+        {loading ? (
+          <ActivityIndicator />
+        ) : (
+          <Button title="Vérifier mon identité" onPress={() => void start()} />
+        )}
       </View>
     </SafeAreaView>
   );

@@ -204,18 +204,24 @@ Compared with `@verifner/web` 0.5:
 - Only `react-native-vision-camera` 4 ships an adapter (5 is a different
   API); Expo Camera can be wrapped with the adapter interface above.
 
-## Develop
+## Contributing
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for the development workflow and
+[CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md) for how we work together. Report
+security issues privately, as described in [SECURITY.md](./SECURITY.md).
+Never put a key, a client token, an identifier or a real identity document in
+an issue or a pull request.
 
 ```sh
 npm install
 npm run typecheck
-npm test            # node:test via tsx: quality gates, crop geometry, flow, client, pixels, theme
+npm run lint
+npm test            # Jest: quality gates, crop geometry, flow, client, pixels, theme
 npm run build       # lib/module + lib/typescript (react-native-builder-bob)
 ```
 
-The quality gates (`src/core/quality.ts`), the copy (`src/i18n.ts`) and the
-icons (`src/ui/icons.ts`) come from `packages/sdk-web` in verifner-platform;
-keep them in step.
+Pre-releases are published under the `next` dist-tag:
+`npm install @verifner/react-native@next`.
 
 ## Licence
 

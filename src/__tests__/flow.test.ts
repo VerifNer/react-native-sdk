@@ -1,19 +1,39 @@
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { firstScreen, nextAfter, path, share } from '../src/core/flow';
+import { firstScreen, nextAfter, path, share } from '../core/flow';
 
-const base = { showWelcome: true, documentType: undefined, doc: 'cni' as const, selfie: true };
+const base = {
+  showWelcome: true,
+  documentType: undefined,
+  doc: 'cni' as const,
+  selfie: true,
+};
 
 test('a CNI with a selfie goes through every screen', () => {
-  assert.deepEqual(path(base), ['welcome', 'document', 'prepare', 'front', 'flip', 'back', 'selfiePrep', 'selfie', 'sending']);
+  assert.deepEqual(path(base), [
+    'welcome',
+    'document',
+    'prepare',
+    'front',
+    'flip',
+    'back',
+    'selfiePrep',
+    'selfie',
+    'sending',
+  ]);
 });
 
 test('a passport asked for skips the picker and the back', () => {
-  assert.deepEqual(path({ ...base, documentType: 'passport', doc: 'passport' }), ['welcome', 'prepare', 'front', 'selfiePrep', 'selfie', 'sending']);
+  assert.deepEqual(
+    path({ ...base, documentType: 'passport', doc: 'passport' }),
+    ['welcome', 'prepare', 'front', 'selfiePrep', 'selfie', 'sending']
+  );
 });
 
 test('the paper card has one side; no selfie, no welcome', () => {
-  assert.deepEqual(path({ ...base, doc: 'cni_old', selfie: false, showWelcome: false }), ['document', 'prepare', 'front', 'sending']);
+  assert.deepEqual(
+    path({ ...base, doc: 'cni_old', selfie: false, showWelcome: false }),
+    ['document', 'prepare', 'front', 'sending']
+  );
 });
 
 test('the progress share runs from 0 to 100', () => {

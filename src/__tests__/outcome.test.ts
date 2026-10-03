@@ -1,7 +1,6 @@
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { failureFor, precheckMessage } from '../src/core/outcome';
-import { t } from '../src/i18n';
+import { failureFor, precheckMessage } from '../core/outcome';
+import { t } from '../i18n';
 
 test('every API error says what to do next', () => {
   assert.equal(failureFor('unreadable').retry, 'retake');
@@ -21,7 +20,16 @@ test('the wrong side reads differently for each side', () => {
 });
 
 test('French and English both say something', () => {
-  for (const code of ['unreadable', 'session_expired', 'insufficient_balance', 'network', 'camera_denied', 'capture_failed', 'file_unreadable', 'whatever']) {
+  for (const code of [
+    'unreadable',
+    'session_expired',
+    'insufficient_balance',
+    'network',
+    'camera_denied',
+    'capture_failed',
+    'file_unreadable',
+    'whatever',
+  ]) {
     const f = failureFor(code);
     for (const lang of ['fr', 'en'] as const) {
       assert.ok(t(lang, f.title).length > 0);

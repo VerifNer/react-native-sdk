@@ -4,7 +4,13 @@
 // steady and unlocks after 8 s whatever the checks say, so a phone the checks
 // do not get along with never blocks anyone.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
 import { Ellipse, Path, Rect, Svg as SvgCanvas } from 'react-native-svg';
 import type { ImageFile } from '../api/types';
 import type { Doc, Kind } from '../core/flow';
@@ -33,7 +39,9 @@ interface Props {
   onGallery?: (() => void) | undefined;
   onBack: () => void;
   onCaptured: (image: ImageFile) => void;
-  onError: (code: 'camera_unavailable' | 'camera_denied' | 'capture_failed') => void;
+  onError: (
+    code: 'camera_unavailable' | 'camera_denied' | 'capture_failed'
+  ) => void;
 }
 
 type Tone = '' | 'warn' | 'ok';
@@ -43,14 +51,25 @@ export function guideFor(kind: Kind, doc: Doc): Guide {
 }
 
 function texts(kind: Kind, doc: Doc): { title: Key; instruction: Key } {
-  if (kind === 'selfie') return { title: 'camSelfie', instruction: 'placeFace' };
+  if (kind === 'selfie')
+    return { title: 'camSelfie', instruction: 'placeFace' };
   if (kind === 'back') return { title: 'camBack', instruction: 'placeBack' };
-  if (doc === 'passport') return { title: 'camPassport', instruction: 'placePassport' };
+  if (doc === 'passport')
+    return { title: 'camPassport', instruction: 'placePassport' };
   if (doc === 'cni_old') return { title: 'camOld', instruction: 'placeOld' };
   return { title: 'camFront', instruction: 'placeCard' };
 }
 
-export function CameraScreen({ camera, kind, doc, autoCapture, onGallery, onBack, onCaptured, onError }: Props) {
+export function CameraScreen({
+  camera,
+  kind,
+  doc,
+  autoCapture,
+  onGallery,
+  onBack,
+  onCaptured,
+  onError,
+}: Props) {
   const { palette, T } = useFlow();
   const guide = guideFor(kind, doc);
   const { title, instruction } = texts(kind, doc);
@@ -58,7 +77,10 @@ export function CameraScreen({ camera, kind, doc, autoCapture, onGallery, onBack
   const [stage, setStage] = useState<Size | null>(null);
   const stageRef = useRef<Size | null>(null);
   const [ready, setReady] = useState(false);
-  const [status, setStatus] = useState<{ text: string; tone: Tone }>({ text: T('starting'), tone: '' });
+  const [status, setStatus] = useState<{ text: Key; tone: Tone }>({
+    text: 'starting',
+    tone: '',
+  });
   const [frame, setFrame] = useState<'good' | 'bad' | null>(null);
   const [lit, setLit] = useState(false);
   const [unlocked, setUnlocked] = useState(false);
@@ -93,7 +115,10 @@ export function CameraScreen({ camera, kind, doc, autoCapture, onGallery, onBack
       if (alive.current) setTaken(true);
       const st = stageRef.current;
       // Documents are cropped to the guide; the selfie keeps the whole frame.
-      const out = await prepareUpload(photo, kind !== 'selfie' && st ? { stage: st, guide } : undefined);
+      const out = await prepareUpload(
+        photo,
+        kind !== 'selfie' && st ? { stage: st, guide } : undefined
+      );
       if (alive.current) cb.current.onCaptured(out);
     } catch {
       if (alive.current) cb.current.onError('capture_failed');
@@ -103,14 +128,17 @@ export function CameraScreen({ camera, kind, doc, autoCapture, onGallery, onBack
   // The shutter works after a while whatever the checks say.
   useEffect(() => {
     if (!ready) return;
-    const t = setTimeout(() => alive.current && setUnlocked(true), UNLOCK_AFTER_MS);
+    const t = setTimeout(
+      () => alive.current && setUnlocked(true),
+      UNLOCK_AFTER_MS
+    );
     return () => clearTimeout(t);
   }, [ready]);
 
   // The live gate: snapshot, crop to the guide, score, repeat.
   useEffect(() => {
     if (!ready) return;
-    setStatus({ text: T(instruction), tone: '' });
+    setStatus({ text: instruction, tone: '' });
     const handle = ref.current;
     if (!handle?.takeSnapshot) {
       // No frames to score: the person decides.
@@ -136,7 +164,7 @@ export function CameraScreen({ camera, kind, doc, autoCapture, onGallery, onBack
             if (++failures >= PROBE_FAILURES) {
               setUnlocked(true);
               setFrame(null);
-              setStatus({ text: T(instruction), tone: '' });
+              setStatus({ text: instruction, tone: '' });
               break;
             }
           } else {
@@ -147,16 +175,22 @@ export function CameraScreen({ camera, kind, doc, autoCapture, onGallery, onBack
             setFrame(problem === null ? 'good' : 'bad');
             const isReady = problem === null && (steady || streak >= 2);
             setLit(isReady);
-            if (problem) setStatus({ text: T(problem), tone: 'warn' });
-            else if (kind === 'selfie') setStatus({ text: T(isReady ? 'selfieReady' : 'hold'), tone: 'ok' });
+            if (problem) setStatus({ text: problem, tone: 'warn' });
+            else if (kind === 'selfie')
+              setStatus({ text: isReady ? 'selfieReady' : 'hold', tone: 'ok' });
             else if (autoCapture) {
               if (steady) {
-                setStatus({ text: T('autoShot'), tone: 'ok' });
+                setStatus({ text: 'autoShot', tone: 'ok' });
                 void snap();
                 break;
               }
-              setStatus(streak > 1 ? { text: T('hold'), tone: 'ok' } : { text: T(instruction), tone: '' });
-            } else setStatus({ text: T(isReady ? 'readyShoot' : 'hold'), tone: 'ok' });
+              setStatus(
+                streak > 1
+                  ? { text: 'hold', tone: 'ok' }
+                  : { text: instruction, tone: '' }
+              );
+            } else
+              setStatus({ text: isReady ? 'readyShoot' : 'hold', tone: 'ok' });
           }
         }
         await new Promise<void>((r) => setTimeout(r, PROBE_GAP_MS));
@@ -165,20 +199,34 @@ export function CameraScreen({ camera, kind, doc, autoCapture, onGallery, onBack
     return () => {
       stop = true;
     };
-    // T is left out: the language cannot change on this screen.
   }, [ready, kind, guide, autoCapture, snap, instruction]);
 
   const enabled = ready && !busy && (lit || unlocked);
   const cut = stage ? guideRect(stage, guide) : null;
-  const stroke = frame === 'good' ? palette.okDot : frame === 'bad' ? '#f5a524' : 'rgba(255,255,255,0.65)';
-  const statusColor = status.tone === 'warn' ? '#ffcf7a' : status.tone === 'ok' ? '#7ee0a5' : '#ffffff';
+  const stroke =
+    frame === 'good'
+      ? palette.okDot
+      : frame === 'bad'
+        ? '#f5a524'
+        : 'rgba(255,255,255,0.65)';
+  const statusColor =
+    status.tone === 'warn'
+      ? '#ffcf7a'
+      : status.tone === 'ok'
+        ? '#7ee0a5'
+        : '#ffffff';
   const View_ = camera.View;
 
   return (
     <View style={c.root}>
       <View style={c.top}>
         <View style={c.slot}>
-          <IconButton xml={I.back} label={T('back')} onPress={onBack} color="#ffffff" />
+          <IconButton
+            xml={I.back}
+            label={T('back')}
+            onPress={onBack}
+            color="#ffffff"
+          />
         </View>
         <Txt style={c.title}>{T(title)}</Txt>
         <View style={c.slot} />
@@ -194,12 +242,38 @@ export function CameraScreen({ camera, kind, doc, autoCapture, onGallery, onBack
             onError={(code) => cb.current.onError(code)}
           />
           {stage && cut ? (
-            <SvgCanvas style={StyleSheet.absoluteFill} width={stage.width} height={stage.height} pointerEvents="none">
-              <Path d={maskPath(stage, cut, guide.oval)} fill="rgba(7,5,6,0.62)" fillRule="evenodd" />
+            <SvgCanvas
+              style={StyleSheet.absoluteFill}
+              width={stage.width}
+              height={stage.height}
+              pointerEvents="none"
+            >
+              <Path
+                d={maskPath(stage, cut, guide.oval)}
+                fill="rgba(7,5,6,0.62)"
+                fillRule="evenodd"
+              />
               {guide.oval ? (
-                <Ellipse cx={cut.x + cut.width / 2} cy={cut.y + cut.height / 2} rx={cut.width / 2} ry={cut.height / 2} stroke={stroke} strokeWidth={5} fill="none" />
+                <Ellipse
+                  cx={cut.x + cut.width / 2}
+                  cy={cut.y + cut.height / 2}
+                  rx={cut.width / 2}
+                  ry={cut.height / 2}
+                  stroke={stroke}
+                  strokeWidth={5}
+                  fill="none"
+                />
               ) : (
-                <Rect x={cut.x} y={cut.y} width={cut.width} height={cut.height} rx={16} stroke={stroke} strokeWidth={3} fill="none" />
+                <Rect
+                  x={cut.x}
+                  y={cut.y}
+                  width={cut.width}
+                  height={cut.height}
+                  rx={16}
+                  stroke={stroke}
+                  strokeWidth={3}
+                  fill="none"
+                />
               )}
             </SvgCanvas>
           ) : null}
@@ -209,12 +283,21 @@ export function CameraScreen({ camera, kind, doc, autoCapture, onGallery, onBack
             </View>
           ) : null}
         </View>
-        <Txt style={[c.status, { color: statusColor }]}>{status.text}</Txt>
+        <Txt style={[c.status, { color: statusColor }]}>{T(status.text)}</Txt>
         <View style={c.controls}>
           {onGallery && kind !== 'selfie' ? (
-            <Pressable accessibilityRole="button" onPress={onGallery} style={c.side}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={onGallery}
+              style={c.side}
+            >
               <View style={c.sideIcon}>
-                <Svg xml={I.image} palette={palette} color="#ffffff" width={22} />
+                <Svg
+                  xml={I.image}
+                  palette={palette}
+                  color="#ffffff"
+                  width={22}
+                />
               </View>
               <Txt style={c.sideText}>{T('gallery')}</Txt>
             </Pressable>
@@ -227,7 +310,12 @@ export function CameraScreen({ camera, kind, doc, autoCapture, onGallery, onBack
             accessibilityState={{ disabled: !enabled }}
             disabled={!enabled}
             onPress={() => void snap()}
-            style={({ pressed }) => [c.shutter, lit && { borderColor: palette.okDot }, !enabled && { opacity: 0.4 }, pressed && { transform: [{ scale: 0.94 }] }]}
+            style={({ pressed }) => [
+              c.shutter,
+              lit && { borderColor: palette.okDot },
+              !enabled && { opacity: 0.4 },
+              pressed && { transform: [{ scale: 0.94 }] },
+            ]}
           >
             <Svg xml={I.scan} palette={palette} color="#0a0a0a" width={28} />
           </Pressable>
@@ -239,7 +327,11 @@ export function CameraScreen({ camera, kind, doc, autoCapture, onGallery, onBack
 }
 
 /** The dimmed area around the cut-out: the stage minus a rounded rectangle or an ellipse. */
-export function maskPath(stage: Size, cut: { x: number; y: number; width: number; height: number }, oval: boolean): string {
+export function maskPath(
+  stage: Size,
+  cut: { x: number; y: number; width: number; height: number },
+  oval: boolean
+): string {
   const outer = `M0 0H${stage.width}V${stage.height}H0Z`;
   const { x, y, width: w, height: h } = cut;
   if (oval) {
@@ -254,16 +346,72 @@ export function maskPath(stage: Size, cut: { x: number; y: number; width: number
 
 const c = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#070506' },
-  top: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 60, paddingHorizontal: 16 },
+  top: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    height: 60,
+    paddingHorizontal: 16,
+  },
   slot: { width: 44, height: 44, justifyContent: 'center' },
-  title: { flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '700', color: 'rgba(255,255,255,0.85)' },
+  title: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: 17,
+    fontWeight: '700',
+    color: 'rgba(255,255,255,0.85)',
+  },
   body: { flex: 1, alignItems: 'center', paddingHorizontal: 16 },
-  stage: { width: '100%', maxWidth: 440, aspectRatio: 3 / 4, borderRadius: 22, overflow: 'hidden', backgroundColor: '#000' },
-  busy: { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)' },
-  status: { marginTop: 16, minHeight: 52, textAlign: 'center', fontSize: 17, fontWeight: '600', lineHeight: 24, maxWidth: 360 },
-  controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%', maxWidth: 360, paddingTop: 14, paddingHorizontal: 8, paddingBottom: 26 },
+  stage: {
+    width: '100%',
+    maxWidth: 440,
+    aspectRatio: 3 / 4,
+    borderRadius: 22,
+    overflow: 'hidden',
+    backgroundColor: '#000',
+  },
+  busy: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.35)',
+  },
+  status: {
+    marginTop: 16,
+    minHeight: 52,
+    textAlign: 'center',
+    fontSize: 17,
+    fontWeight: '600',
+    lineHeight: 24,
+    maxWidth: 360,
+  },
+  controls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: '100%',
+    maxWidth: 360,
+    paddingTop: 14,
+    paddingHorizontal: 8,
+    paddingBottom: 26,
+  },
   side: { width: 56, alignItems: 'center', gap: 4 },
-  sideIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
+  sideIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   sideText: { fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.7)' },
-  shutter: { width: 76, height: 76, borderRadius: 38, borderWidth: 4, borderColor: 'rgba(255,255,255,0.35)', backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
+  shutter: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    borderWidth: 4,
+    borderColor: 'rgba(255,255,255,0.35)',
+    backgroundColor: '#ffffff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });
