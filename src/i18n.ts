@@ -1,4 +1,4 @@
-// The copy of @verifner/web (packages/sdk-web/src/i18n.ts), with the lines
+// The copy of @verifner/web, with the lines
 // that speak of a page or a browser rewritten for an app. Keep the two in
 // step: a new key there usually belongs here too.
 export type Lang = 'fr' | 'en';
@@ -8,12 +8,18 @@ export type Lang = 'fr' | 'en';
 const S = {
   // Welcome
   welcomeTitle: ['Vérifiez votre identité', 'Verify your identity'],
-  welcomeHelp: ['Deux étapes rapides, depuis ce téléphone.', 'Two quick steps, from this phone.'],
+  welcomeHelp: [
+    'Deux étapes rapides, depuis ce téléphone.',
+    'Two quick steps, from this phone.',
+  ],
   duration: ['Environ 1 minute', 'About 1 minute'],
   stepDoc: ['Votre pièce d’identité', 'Your ID document'],
   stepDocSub: ['Carte d’identité ou passeport', 'ID card or passport'],
   stepSelfie: ['Un selfie', 'A selfie'],
-  stepSelfieSub: ['Pour vérifier que c’est bien vous', 'To check that it is really you'],
+  stepSelfieSub: [
+    'Pour vérifier que c’est bien vous',
+    'To check that it is really you',
+  ],
   consent: [
     'En continuant, vous acceptez que vos photos servent uniquement à vérifier votre identité.',
     'By continuing, you agree that your photos are used only to verify your identity.',
@@ -34,7 +40,10 @@ const S = {
     'VerifNer may also keep a pseudonymised copy of your document, never your selfie, to improve its service.',
   ],
   privacyPolicy: ['Politique de confidentialité', 'Privacy policy'],
-  doneHelpApp: ['C’est terminé. {app} vous informera du résultat.', 'All done. {app} will let you know the result.'],
+  doneHelpApp: [
+    'C’est terminé. {app} vous informera du résultat.',
+    'All done. {app} will let you know the result.',
+  ],
   start: ['Commencer', 'Start'],
   testMode: ['Mode test', 'Test mode'],
 
@@ -45,7 +54,10 @@ const S = {
   niger: ['Niger', 'Niger'],
   typeLabel: ['Type de document', 'Document type'],
   cni: ['Carte d’identité', 'ID card'],
-  cniSub: ['Carte AES ou carte plastique : recto et verso', 'AES or plastic card: front and back'],
+  cniSub: [
+    'Carte AES ou carte plastique : recto et verso',
+    'AES or plastic card: front and back',
+  ],
   cniOld: ['Ancienne carte d’identité', 'Older ID card'],
   cniOldSub: ['Carte papier : une seule page', 'Paper card: a single page'],
   passport: ['Passeport', 'Passport'],
@@ -54,12 +66,24 @@ const S = {
 
   // Preparing the document
   prepTitle: ['Préparez votre document', 'Get your document ready'],
-  prepHelpCni: ['Vous allez photographier le recto, puis le verso.', 'You will photograph the front, then the back.'],
-  prepHelpPassport: ['Vous allez photographier la page avec votre photo.', 'You will photograph the page with your photo.'],
-  prepHelpOld: ['Ouvrez la carte à plat : toute la page, photo et empreinte comprises, doit être visible.', 'Open the card flat: the whole page, photo and fingerprint included, must be visible.'],
+  prepHelpCni: [
+    'Vous allez photographier le recto, puis le verso.',
+    'You will photograph the front, then the back.',
+  ],
+  prepHelpPassport: [
+    'Vous allez photographier la page avec votre photo.',
+    'You will photograph the page with your photo.',
+  ],
+  prepHelpOld: [
+    'Ouvrez la carte à plat : toute la page, photo et empreinte comprises, doit être visible.',
+    'Open the card flat: the whole page, photo and fingerprint included, must be visible.',
+  ],
   shootOld: ['Photographier la carte', 'Photograph the card'],
   tipLight: ['Un endroit bien éclairé', 'A well-lit place'],
-  tipFlat: ['Posé à plat, sur une surface sombre', 'Lying flat, on a dark surface'],
+  tipFlat: [
+    'Posé à plat, sur une surface sombre',
+    'Lying flat, on a dark surface',
+  ],
   tipCorners: ['Les quatre coins bien visibles', 'All four corners visible'],
   tipGlare: ['Aucun reflet sur la photo', 'No glare on the photo'],
   shootFront: ['Photographier le recto', 'Photograph the front'],
@@ -74,22 +98,52 @@ const S = {
   camOld: ['Carte d’identité', 'ID card'],
   camSelfie: ['Selfie', 'Selfie'],
   placeCard: ['Placez la carte dans le cadre', 'Place the card in the frame'],
-  placeBack: ['Les lignes de chiffres en bas doivent être nettes', 'The lines of characters at the bottom must be sharp'],
-  placePassport: ['Placez la page dans le cadre', 'Place the page in the frame'],
-  placeOld: ['Placez toute la page dans le cadre', 'Place the whole page in the frame'],
-  placeFace: ['Placez votre visage dans l’ovale', 'Place your face in the oval'],
+  placeBack: [
+    'Les lignes de chiffres en bas doivent être nettes',
+    'The lines of characters at the bottom must be sharp',
+  ],
+  placePassport: [
+    'Placez la page dans le cadre',
+    'Place the page in the frame',
+  ],
+  placeOld: [
+    'Placez toute la page dans le cadre',
+    'Place the whole page in the frame',
+  ],
+  placeFace: [
+    'Placez votre visage dans l’ovale',
+    'Place your face in the oval',
+  ],
   hold: ['Ne bougez plus…', 'Hold still…'],
-  autoShot: ['Parfait, la photo se prend toute seule', 'Perfect, the photo takes itself'],
+  autoShot: [
+    'Parfait, la photo se prend toute seule',
+    'Perfect, the photo takes itself',
+  ],
   selfieReady: ['Parfait, appuyez sur le bouton', 'Perfect, tap the button'],
-  readyShoot: ['C’est net : appuyez pour prendre la photo', 'Sharp: tap to take the photo'],
+  readyShoot: [
+    'C’est net : appuyez pour prendre la photo',
+    'Sharp: tap to take the photo',
+  ],
   // The selfie's face checks (face.ts).
   noFace: ['Placez votre visage dans l’ovale', 'Place your face in the oval'],
-  manyFaces: ['Une seule personne devant la caméra', 'Only one person in front of the camera'],
+  manyFaces: [
+    'Une seule personne devant la caméra',
+    'Only one person in front of the camera',
+  ],
   faceFar: ['Rapprochez-vous un peu', 'Come a little closer'],
   faceClose: ['Reculez un peu', 'Move back a little'],
-  faceOffCenter: ['Centrez votre visage dans l’ovale', 'Centre your face in the oval'],
-  blur: ['Image floue : approchez-vous et tenez le téléphone stable', 'Blurry: move closer and hold the phone steady'],
-  glare: ['Reflet : inclinez légèrement le document', 'Glare: tilt the document slightly'],
+  faceOffCenter: [
+    'Centrez votre visage dans l’ovale',
+    'Centre your face in the oval',
+  ],
+  blur: [
+    'Image floue : approchez-vous et tenez le téléphone stable',
+    'Blurry: move closer and hold the phone steady',
+  ],
+  glare: [
+    'Reflet : inclinez légèrement le document',
+    'Glare: tilt the document slightly',
+  ],
   dark: ['Trop sombre : trouvez plus de lumière', 'Too dark: find more light'],
   gallery: ['Galerie', 'Gallery'],
   shutter: ['Prendre la photo', 'Take the photo'],
@@ -97,32 +151,68 @@ const S = {
 
   // Review
   reviewTitle: ['Vérifiez la photo', 'Check the photo'],
-  reviewHelp: ['Si un point n’est pas bon, reprenez-la.', 'If something is off, take it again.'],
+  reviewHelp: [
+    'Si un point n’est pas bon, reprenez-la.',
+    'If something is off, take it again.',
+  ],
   chkSharp: ['Le texte est net et lisible', 'The text is sharp and readable'],
-  chkCorners: ['Les quatre coins sont visibles', 'All four corners are visible'],
+  chkCorners: [
+    'Les quatre coins sont visibles',
+    'All four corners are visible',
+  ],
   chkGlare: ['Aucun reflet ne cache le texte', 'No glare hides the text'],
-  chkFace: ['Votre visage est net et bien éclairé', 'Your face is sharp and well lit'],
+  chkFace: [
+    'Votre visage est net et bien éclairé',
+    'Your face is sharp and well lit',
+  ],
   chkAlone: ['Vous êtes seul sur la photo', 'You are alone in the photo'],
   retake: ['Reprendre', 'Retake'],
   confirm: ['Valider', 'Confirm'],
   pcChecking: ['Vérification de la photo…', 'Checking the photo…'],
   pcOk: ['Photo lisible', 'The photo is readable'],
-  pcNotDocument: ['Nous ne voyons pas de pièce d’identité sur la photo', 'We cannot see an identity document in the photo'],
-  pcWrongFront: ['C’est le verso : photographiez le recto, avec votre photo', 'This is the back: photograph the front, with your photo'],
-  pcWrongBack: ['C’est le recto : retournez la carte', 'This is the front: turn the card over'],
-  pcCutOff: ['Une partie du document est coupée : reculez un peu', 'Part of the document is cut off: step back a little'],
-  pcObstructed: ['Un doigt ou un objet cache le document', 'A finger or an object covers the document'],
-  pcGlare: ['Un reflet cache le texte : inclinez un peu la pièce', 'Glare hides the text: tilt the document a little'],
-  pcIllegible: ['Le texte est difficile à lire : reprenez la photo plus près', 'The text is hard to read: take the photo closer'],
+  pcNotDocument: [
+    'Nous ne voyons pas de pièce d’identité sur la photo',
+    'We cannot see an identity document in the photo',
+  ],
+  pcWrongFront: [
+    'C’est le verso : photographiez le recto, avec votre photo',
+    'This is the back: photograph the front, with your photo',
+  ],
+  pcWrongBack: [
+    'C’est le recto : retournez la carte',
+    'This is the front: turn the card over',
+  ],
+  pcCutOff: [
+    'Une partie du document est coupée : reculez un peu',
+    'Part of the document is cut off: step back a little',
+  ],
+  pcObstructed: [
+    'Un doigt ou un objet cache le document',
+    'A finger or an object covers the document',
+  ],
+  pcGlare: [
+    'Un reflet cache le texte : inclinez un peu la pièce',
+    'Glare hides the text: tilt the document a little',
+  ],
+  pcIllegible: [
+    'Le texte est difficile à lire : reprenez la photo plus près',
+    'The text is hard to read: take the photo closer',
+  ],
 
   // Back of the card
   flipTitle: ['Retournez votre carte', 'Turn your card over'],
-  flipHelp: ['Photographiez maintenant le verso, avec ses lignes de chiffres en bas.', 'Now photograph the back, with its lines of characters at the bottom.'],
+  flipHelp: [
+    'Photographiez maintenant le verso, avec ses lignes de chiffres en bas.',
+    'Now photograph the back, with its lines of characters at the bottom.',
+  ],
   shootBack: ['Photographier le verso', 'Photograph the back'],
 
   // Selfie
   selfieTitle: ['Préparez votre selfie', 'Get ready for your selfie'],
-  selfieHelp: ['Nous comparons votre visage à la photo du document.', 'We compare your face with the photo on the document.'],
+  selfieHelp: [
+    'Nous comparons votre visage à la photo du document.',
+    'We compare your face with the photo on the document.',
+  ],
   tipFaceLight: ['Face à la lumière', 'Facing the light'],
   tipNoGlasses: ['Sans lunettes, ni chapeau', 'No glasses, no hat'],
   tipAlone: ['Seul, le visage dégagé', 'Alone, face uncovered'],
@@ -131,44 +221,89 @@ const S = {
 
   // Sending
   sending: ['Vérification en cours…', 'Verifying…'],
-  sendingHelp: ['Cela prend quelques secondes. Ne quittez pas l’application.', 'This takes a few seconds. Do not leave the app.'],
+  sendingHelp: [
+    'Cela prend quelques secondes. Ne quittez pas l’application.',
+    'This takes a few seconds. Do not leave the app.',
+  ],
   sendPhotos: ['Envoi des photos', 'Sending the photos'],
-  analyse: ['Lecture du document et comparaison du visage', 'Reading the document and matching the face'],
-  network: ['Connexion perdue, nouvelle tentative…', 'Connection lost, retrying…'],
+  analyse: [
+    'Lecture du document et comparaison du visage',
+    'Reading the document and matching the face',
+  ],
+  network: [
+    'Connexion perdue, nouvelle tentative…',
+    'Connection lost, retrying…',
+  ],
 
   // Result
   doneTitle: ['Vérification envoyée', 'Verification sent'],
   doneHelp: ['C’est terminé, merci.', 'All done, thank you.'],
   verified: ['Identité vérifiée', 'Identity verified'],
-  verifiedHelp: ['Merci, votre identité est confirmée.', 'Thank you, your identity is confirmed.'],
+  verifiedHelp: [
+    'Merci, votre identité est confirmée.',
+    'Thank you, your identity is confirmed.',
+  ],
   review: ['Vérification en cours', 'Verification pending'],
-  reviewHint: ['Un agent va examiner votre dossier. Vous serez informé du résultat.', 'An agent will review your file. You will be told the result.'],
+  reviewHint: [
+    'Un agent va examiner votre dossier. Vous serez informé du résultat.',
+    'An agent will review your file. You will be told the result.',
+  ],
   rejected: ['Vérification non aboutie', 'Verification unsuccessful'],
-  rejectedHelp: ['Votre identité n’a pas pu être confirmée. Contactez votre interlocuteur.', 'Your identity could not be confirmed. Contact the company that asked for it.'],
+  rejectedHelp: [
+    'Votre identité n’a pas pu être confirmée. Contactez votre interlocuteur.',
+    'Your identity could not be confirmed. Contact the company that asked for it.',
+  ],
 
   // Errors
   errUnreadableTitle: ['Document illisible', 'Document unreadable'],
-  errUnreadable: ['Reprenez la photo dans un endroit bien éclairé, sans reflet.', 'Take the photo again in a well-lit place, without glare.'],
+  errUnreadable: [
+    'Reprenez la photo dans un endroit bien éclairé, sans reflet.',
+    'Take the photo again in a well-lit place, without glare.',
+  ],
   errExpiredTitle: ['Session expirée', 'Session expired'],
-  errExpired: ['Cette vérification n’est plus valable. Recommencez depuis l’application.', 'This verification is no longer valid. Start again from the app.'],
+  errExpired: [
+    'Cette vérification n’est plus valable. Recommencez depuis l’application.',
+    'This verification is no longer valid. Start again from the app.',
+  ],
   errNetworkTitle: ['Pas de connexion', 'No connection'],
-  errNetwork: ['Vérifiez votre connexion internet, puis réessayez.', 'Check your internet connection, then try again.'],
+  errNetwork: [
+    'Vérifiez votre connexion internet, puis réessayez.',
+    'Check your internet connection, then try again.',
+  ],
   errCameraTitle: ['Caméra inaccessible', 'Camera unavailable'],
-  errCamera: ['Autorisez la caméra dans les réglages du téléphone, puis réessayez.', 'Allow the camera in your phone settings, then try again.'],
+  errCamera: [
+    'Autorisez la caméra dans les réglages du téléphone, puis réessayez.',
+    'Allow the camera in your phone settings, then try again.',
+  ],
   openSettings: ['Ouvrir les réglages', 'Open settings'],
   errFileTitle: ['Fichier non reconnu', 'File not recognised'],
-  errFile: ['Choisissez une photo au format JPG, PNG ou WebP.', 'Choose a JPG, PNG or WebP photo.'],
+  errFile: [
+    'Choisissez une photo au format JPG, PNG ou WebP.',
+    'Choose a JPG, PNG or WebP photo.',
+  ],
   errFailedTitle: ['Une erreur est survenue', 'Something went wrong'],
   // The organisation's prepaid balance is empty (402): nothing the person can fix.
-  errUnavailableTitle: ['Service momentanément indisponible', 'Service temporarily unavailable'],
-  errUnavailable: ['La vérification ne peut pas aboutir pour le moment. Réessayez plus tard.', 'The verification cannot go through right now. Try again later.'],
+  errUnavailableTitle: [
+    'Service momentanément indisponible',
+    'Service temporarily unavailable',
+  ],
+  errUnavailable: [
+    'La vérification ne peut pas aboutir pour le moment. Réessayez plus tard.',
+    'The verification cannot go through right now. Try again later.',
+  ],
   retry: ['Réessayer', 'Try again'],
   close: ['Fermer', 'Close'],
 
   // Chrome
   back: ['Retour', 'Back'],
-  privacy: ['Vos données servent uniquement à vérifier votre identité', 'Your data is only used to verify your identity'],
-  privacyTraining: ['Vos données servent à vérifier votre identité', 'Your data is used to verify your identity'],
+  privacy: [
+    'Vos données servent uniquement à vérifier votre identité',
+    'Your data is only used to verify your identity',
+  ],
+  privacyTraining: [
+    'Vos données servent à vérifier votre identité',
+    'Your data is used to verify your identity',
+  ],
   secured: ['Sécurisé par', 'Secured by'],
 } as const;
 

@@ -18,19 +18,59 @@ export interface Failure {
 }
 
 export function failureFor(code: string): Failure {
-  if (code === 'unreadable' || code === 'not_an_image' || code === 'extraction_failed') return { code, title: 'errUnreadableTitle', text: 'errUnreadable', retry: 'retake' };
-  if (code.startsWith('session_') || code === 'unauthorized') return { code, title: 'errExpiredTitle', text: 'errExpired', retry: null };
-  if (code === 'insufficient_balance') return { code, title: 'errUnavailableTitle', text: 'errUnavailable', retry: 'send' };
-  if (code === 'network') return { code, title: 'errNetworkTitle', text: 'errNetwork', retry: 'send' };
-  if (code === 'camera_denied' || code === 'camera_unavailable') return { code, title: 'errCameraTitle', text: 'errCamera', retry: 'camera' };
-  if (code === 'capture_failed') return { code, title: 'errFailedTitle', text: 'errUnreadable', retry: 'camera' };
-  if (code === 'file_unreadable') return { code, title: 'errFileTitle', text: 'errFile', retry: 'page' };
+  if (
+    code === 'unreadable' ||
+    code === 'not_an_image' ||
+    code === 'extraction_failed'
+  )
+    return {
+      code,
+      title: 'errUnreadableTitle',
+      text: 'errUnreadable',
+      retry: 'retake',
+    };
+  if (code.startsWith('session_') || code === 'unauthorized')
+    return { code, title: 'errExpiredTitle', text: 'errExpired', retry: null };
+  if (code === 'insufficient_balance')
+    return {
+      code,
+      title: 'errUnavailableTitle',
+      text: 'errUnavailable',
+      retry: 'send',
+    };
+  if (code === 'network')
+    return {
+      code,
+      title: 'errNetworkTitle',
+      text: 'errNetwork',
+      retry: 'send',
+    };
+  if (code === 'camera_denied' || code === 'camera_unavailable')
+    return {
+      code,
+      title: 'errCameraTitle',
+      text: 'errCamera',
+      retry: 'camera',
+    };
+  if (code === 'capture_failed')
+    return {
+      code,
+      title: 'errFailedTitle',
+      text: 'errUnreadable',
+      retry: 'camera',
+    };
+  if (code === 'file_unreadable')
+    return { code, title: 'errFileTitle', text: 'errFile', retry: 'page' };
   return { code, title: 'errFailedTitle', text: 'errNetwork', retry: 'send' };
 }
 
 /** The message for a photo-check issue; the wrong side reads differently for each side. */
-export function precheckMessage(issue: PrecheckIssue, side: 'front' | 'back'): Key {
-  if (issue === 'wrong_side') return side === 'front' ? 'pcWrongFront' : 'pcWrongBack';
+export function precheckMessage(
+  issue: PrecheckIssue,
+  side: 'front' | 'back'
+): Key {
+  if (issue === 'wrong_side')
+    return side === 'front' ? 'pcWrongFront' : 'pcWrongBack';
   const keys: Record<Exclude<PrecheckIssue, 'wrong_side'>, Key> = {
     not_a_document: 'pcNotDocument',
     cut_off: 'pcCutOff',

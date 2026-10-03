@@ -9,7 +9,13 @@
 // Same behaviour as @verifner/web: uploads retry on 5xx and dropped
 // connections (a 4xx is final, the person must act), and the photo check is
 // advice that answers null on any failure.
-import type { ApiError, ClientSession, ImageFile, PrecheckIssue, VerificationResult } from './types';
+import type {
+  ApiError,
+  ClientSession,
+  ImageFile,
+  PrecheckIssue,
+  VerificationResult,
+} from './types';
 
 export interface ClientOptions {
   /** Origin of the VerifNer API, e.g. https://api.verifner.com */
@@ -22,7 +28,11 @@ export interface ClientOptions {
   xhr?: () => XMLHttpRequest;
 }
 
-export type UploadFiles = { front: ImageFile | string; back?: ImageFile | string | undefined; selfie?: ImageFile | string | undefined };
+export type UploadFiles = {
+  front: ImageFile | string;
+  back?: ImageFile | string | undefined;
+  selfie?: ImageFile | string | undefined;
+};
 
 export interface UploadOptions {
   onProgress?: (fraction: number) => void;
@@ -34,12 +44,21 @@ export interface UploadOptions {
   retryDelayMs?: number;
 }
 
-export type VerifyOutcome = { ok: true; result: VerificationResult } | { ok: false; status: number; error: ApiError };
+export type VerifyOutcome =
+  | { ok: true; result: VerificationResult }
+  | { ok: false; status: number; error: ApiError };
 
 /** Past this the person has likely decided anyway; the answer would only distract. */
 export const PRECHECK_TIMEOUT_MS = 7000;
 
-const ISSUES: PrecheckIssue[] = ['not_a_document', 'wrong_side', 'cut_off', 'obstructed', 'glare', 'illegible'];
+const ISSUES: PrecheckIssue[] = [
+  'not_a_document',
+  'wrong_side',
+  'cut_off',
+  'obstructed',
+  'glare',
+  'illegible',
+];
 
 /** Thrown when the API cannot be reached after every retry. */
 export class NetworkError extends Error {
@@ -52,14 +71,23 @@ export class NetworkError extends Error {
 
 export interface Client {
   session(): Promise<ClientSession>;
-  precheck(image: ImageFile | string, document: 'cni' | 'cni_old' | 'passport', side: 'front' | 'back'): Promise<PrecheckIssue | 'ok' | null>;
+  precheck(
+    image: ImageFile | string,
+    document: 'cni' | 'cni_old' | 'passport',
+    side: 'front' | 'back'
+  ): Promise<PrecheckIssue | 'ok' | null>;
   verify(files: UploadFiles, o?: UploadOptions): Promise<VerifyOutcome>;
 }
 
 const uriOf = (f: ImageFile | string) => (typeof f === 'string' ? f : f.uri);
 
 /** The React Native form part for a local file. */
-const filePart = (f: ImageFile | string, name: string) => ({ uri: uriOf(f), name: `${name}.jpg`, type: 'image/jpeg' }) as unknown as Blob;
+const filePart = (f: ImageFile | string, name: string) =>
+  ({
+    uri: uriOf(f),
+    name: `${name}.jpg`,
+    type: 'image/jpeg',
+  }) as unknown as Blob;
 
 export function createClient(o: ClientOptions): Client {
   const api = o.apiUrl.replace(/\/$/, '');
@@ -76,29 +104,43 @@ export function createClient(o: ClientOptions): Client {
       throw new NetworkError();
     }
     if (!r.ok) {
-      const body = (await r.json().catch(() => null)) as { error?: ApiError } | null;
-      throw Object.assign(new Error(body?.error?.message ?? `HTTP ${r.status}`), { code: body?.error?.code ?? `http_${r.status}`, status: r.status });
+      const body = (await r.json().catch(() => null)) as {
+        error?: ApiError;
+      } | null;
+      throw Object.assign(
+        new Error(body?.error?.message ?? `HTTP ${r.status}`),
+        { code: body?.error?.code ?? `http_${r.status}`, status: r.status }
+      );
     }
     return (await r.json()) as ClientSession;
   }
 
-  async function precheck(image: ImageFile | string, document: 'cni' | 'cni_old' | 'passport', side: 'front' | 'back'): Promise<PrecheckIssue | 'ok' | null> {
+  async function precheck(
+    image: ImageFile | string,
+    document: 'cni' | 'cni_old' | 'passport',
+    side: 'front' | 'back'
+  ): Promise<PrecheckIssue | 'ok' | null> {
     const form = new FormData();
     form.append('image', filePart(image, side));
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), PRECHECK_TIMEOUT_MS);
     try {
-      const r = await doFetch(`${base}/precheck?document=${encodeURIComponent(document)}&side=${side}`, {
-        method: 'POST',
-        headers: { authorization: auth },
-        body: form,
-        signal: ctrl.signal,
-      });
+      const r = await doFetch(
+        `${base}/precheck?document=${encodeURIComponent(document)}&side=${side}`,
+        {
+          method: 'POST',
+          headers: { authorization: auth },
+          body: form,
+          signal: ctrl.signal,
+        }
+      );
       if (!r.ok) return null;
       const body = (await r.json()) as { issue?: unknown; checked?: unknown };
       if (body.checked !== true) return null;
       if (body.issue === null) return 'ok';
-      return ISSUES.includes(body.issue as PrecheckIssue) ? (body.issue as PrecheckIssue) : null;
+      return ISSUES.includes(body.issue as PrecheckIssue)
+        ? (body.issue as PrecheckIssue)
+        : null;
     } catch {
       return null;
     } finally {
@@ -106,7 +148,10 @@ export function createClient(o: ClientOptions): Client {
     }
   }
 
-  function once(files: UploadFiles, u: UploadOptions): Promise<{ status: number; body: unknown }> {
+  function once(
+    files: UploadFiles,
+    u: UploadOptions
+  ): Promise<{ status: number; body: unknown }> {
     return new Promise((resolve, reject) => {
       const form = new FormData();
       for (const k of ['front', 'back', 'selfie'] as const) {
@@ -119,7 +164,8 @@ export function createClient(o: ClientOptions): Client {
       xhr.setRequestHeader('authorization', auth);
       if (xhr.upload) {
         xhr.upload.onprogress = (e) => {
-          if (e.lengthComputable && e.total > 0) u.onProgress?.(e.loaded / e.total);
+          if (e.lengthComputable && e.total > 0)
+            u.onProgress?.(e.loaded / e.total);
         };
       }
       xhr.onload = () => {
@@ -137,7 +183,10 @@ export function createClient(o: ClientOptions): Client {
     });
   }
 
-  async function verify(files: UploadFiles, u: UploadOptions = {}): Promise<VerifyOutcome> {
+  async function verify(
+    files: UploadFiles,
+    u: UploadOptions = {}
+  ): Promise<VerifyOutcome> {
     const attempts = u.attempts ?? 3;
     let last: { status: number; body: unknown } | null = null;
     for (let i = 1; i <= attempts; i++) {
@@ -149,13 +198,23 @@ export function createClient(o: ClientOptions): Client {
       }
       if (i < attempts) {
         u.onRetry?.(i);
-        await new Promise<void>((res) => setTimeout(res, (u.retryDelayMs ?? 1000) * 2 ** (i - 1)));
+        await new Promise<void>((res) =>
+          setTimeout(res, (u.retryDelayMs ?? 1000) * 2 ** (i - 1))
+        );
       }
     }
     if (!last) throw new NetworkError();
-    if (last.status === 201 || last.status === 200) return { ok: true, result: last.body as VerificationResult };
+    if (last.status === 201 || last.status === 200)
+      return { ok: true, result: last.body as VerificationResult };
     const err = (last.body as { error?: ApiError } | null)?.error;
-    return { ok: false, status: last.status, error: { code: err?.code ?? `http_${last.status}`, message: err?.message ?? `HTTP ${last.status}` } };
+    return {
+      ok: false,
+      status: last.status,
+      error: {
+        code: err?.code ?? `http_${last.status}`,
+        message: err?.message ?? `HTTP ${last.status}`,
+      },
+    };
   }
 
   return { session, precheck, verify };

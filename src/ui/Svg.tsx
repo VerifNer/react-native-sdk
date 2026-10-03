@@ -21,7 +21,20 @@ interface Props {
   height?: number;
 }
 
-export const Svg = memo(function Svg({ xml, palette, color, width, height }: Props) {
+export const Svg = memo(function SvgImpl({
+  xml,
+  palette,
+  color,
+  width,
+  height,
+}: Props) {
   const resolved = useMemo(() => resolveColors(xml, palette), [xml, palette]);
-  return <SvgXml xml={resolved} color={color ?? palette.text} width={width} height={height ?? width} />;
+  return (
+    <SvgXml
+      xml={resolved}
+      color={color ?? palette.text}
+      width={width}
+      height={height ?? width}
+    />
+  );
 });

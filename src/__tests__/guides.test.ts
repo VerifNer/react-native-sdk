@@ -1,6 +1,11 @@
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CROP_MARGIN, GUIDES, cropRegion, fitWithin, guideRect } from '../src/core/guides';
+import {
+  CROP_MARGIN,
+  GUIDES,
+  cropRegion,
+  fitWithin,
+  guideRect,
+} from '../core/guides';
 
 test('the guide is centred and spans its share of the stage width', () => {
   const g = guideRect({ width: 300, height: 400 }, GUIDES.cni);
@@ -55,6 +60,12 @@ test('the margin grows the crop and never leaves the image', () => {
 });
 
 test('fitWithin scales the long edge down, never up', () => {
-  assert.deepEqual(fitWithin({ width: 4000, height: 3000 }, 1600), { width: 1600, height: 1200 });
-  assert.deepEqual(fitWithin({ width: 800, height: 600 }, 1600), { width: 800, height: 600 });
+  assert.deepEqual(fitWithin({ width: 4000, height: 3000 }, 1600), {
+    width: 1600,
+    height: 1200,
+  });
+  assert.deepEqual(fitWithin({ width: 800, height: 600 }, 1600), {
+    width: 800,
+    height: 600,
+  });
 });

@@ -8,9 +8,28 @@ export type Doc = DocumentType | 'cni_old';
 export type Kind = 'front' | 'back' | 'selfie';
 
 /** Steps reported to `onStep`, the same names as the web SDK. */
-export type Step = 'intro' | 'document' | 'prepare' | 'front' | 'back' | 'selfie' | 'review' | 'uploading' | 'result' | 'error';
+export type Step =
+  | 'intro'
+  | 'document'
+  | 'prepare'
+  | 'front'
+  | 'back'
+  | 'selfie'
+  | 'review'
+  | 'uploading'
+  | 'result'
+  | 'error';
 
-export type ScreenKey = 'welcome' | 'document' | 'prepare' | 'front' | 'flip' | 'back' | 'selfiePrep' | 'selfie' | 'sending';
+export type ScreenKey =
+  | 'welcome'
+  | 'document'
+  | 'prepare'
+  | 'front'
+  | 'flip'
+  | 'back'
+  | 'selfiePrep'
+  | 'selfie'
+  | 'sending';
 
 export interface PathOptions {
   showWelcome: boolean;
@@ -39,14 +58,19 @@ export function share(o: PathOptions, key: ScreenKey): number {
 }
 
 /** The screen after the welcome: the document picker, or the passport tips when a passport is asked for. */
-export function firstScreen(documentType: DocumentType | undefined): 'document' | 'prepare' {
+export function firstScreen(
+  documentType: DocumentType | undefined
+): 'document' | 'prepare' {
   return documentType === 'passport' ? 'prepare' : 'document';
 }
 
 /** Where a confirmed photo leads. */
-export function nextAfter(kind: Kind, doc: Doc, selfie: boolean): 'flip' | 'selfiePrep' | 'send' {
+export function nextAfter(
+  kind: Kind,
+  doc: Doc,
+  selfie: boolean
+): 'flip' | 'selfiePrep' | 'send' {
   if (kind === 'front' && doc === 'cni') return 'flip';
   if (kind !== 'selfie' && selfie) return 'selfiePrep';
   return 'send';
 }
-

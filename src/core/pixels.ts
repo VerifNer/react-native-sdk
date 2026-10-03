@@ -1,10 +1,12 @@
+/* eslint-disable no-bitwise -- pixel and base64 arithmetic */
 // From a small JPEG (base64, as image-editor returns it) to the grayscale
 // bytes `quality.ts` scores. Pure JavaScript, so it runs the same on both
 // platforms and under node:test; meant for ~320 px probes, not full photos.
 import decode from 'jpeg-js/lib/decoder';
 import { toGray } from './quality';
 
-const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const ALPHABET =
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const LOOKUP = (() => {
   const t = new Int16Array(128).fill(-1);
   for (let i = 0; i < ALPHABET.length; i++) t[ALPHABET.charCodeAt(i)] = i;
@@ -42,6 +44,15 @@ export interface GrayImage {
 
 /** Decode a JPEG to luma. Throws on anything that is not a JPEG. */
 export function jpegToGray(jpeg: Uint8Array): GrayImage {
-  const img = decode(jpeg, { useTArray: true, formatAsRGBA: true, maxResolutionInMP: 4, maxMemoryUsageInMB: 64 });
-  return { gray: toGray(img.data, img.width, img.height), width: img.width, height: img.height };
+  const img = decode(jpeg, {
+    useTArray: true,
+    formatAsRGBA: true,
+    maxResolutionInMP: 4,
+    maxMemoryUsageInMB: 64,
+  });
+  return {
+    gray: toGray(img.data, img.width, img.height),
+    width: img.width,
+    height: img.height,
+  };
 }

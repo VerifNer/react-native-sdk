@@ -1,5 +1,5 @@
-// The shapes the client-token routes return. Mirrors @verifner/schema and
-// apps/api/src/routes/sessions.ts in verifner-platform.
+// The shapes the client-token routes return, as documented in the VerifNer
+// API reference (docs.verifner.com, `GET /openapi.json`).
 
 export type Verdict = 'verified' | 'review' | 'rejected';
 
@@ -16,7 +16,7 @@ export interface VerificationResult {
 /**
  * How the flow looks for an Entreprise application. Usually sent by the API
  * with the session (set in the console, Personnalisation); an explicit option
- * wins. Mirrors `Branding` in @verifner/schema.
+ * wins. Mirrors the API's `branding` object.
  */
 export interface Branding {
   /** #RRGGBB: buttons, progress, selection, accents. */
@@ -34,7 +34,13 @@ export interface Branding {
   /** Public name, in the consent line and on the last screen. */
   app_name?: string | undefined;
   privacy_url?: string | undefined;
-  texts?: { welcome_title?: string | undefined; welcome_help?: string | undefined; start?: string | undefined } | undefined;
+  texts?:
+    | {
+        welcome_title?: string | undefined;
+        welcome_help?: string | undefined;
+        start?: string | undefined;
+      }
+    | undefined;
 }
 
 /** `GET /v1/sessions/:id/client`: what the SDK checks before opening the camera. */
@@ -54,7 +60,13 @@ export interface ApiError {
   message: string;
 }
 
-export type PrecheckIssue = 'not_a_document' | 'wrong_side' | 'cut_off' | 'obstructed' | 'glare' | 'illegible';
+export type PrecheckIssue =
+  | 'not_a_document'
+  | 'wrong_side'
+  | 'cut_off'
+  | 'obstructed'
+  | 'glare'
+  | 'illegible';
 
 /** A local image file, as a camera or a picker returns it. */
 export interface ImageFile {
