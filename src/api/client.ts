@@ -16,6 +16,7 @@ import type {
   PrecheckIssue,
   VerificationResult,
 } from './types';
+import type { ChipData } from '../nfc/reader';
 
 export interface ClientOptions {
   /** Origin of the VerifNer API, e.g. https://api.verifner.com */
@@ -32,6 +33,8 @@ export type UploadFiles = {
   front: ImageFile | string;
   back?: ImageFile | string | undefined;
   selfie?: ImageFile | string | undefined;
+  /** The document's chip, read over NFC (`readChip`): sent as the `chip` field. */
+  chip?: ChipData | undefined;
 };
 
 export interface UploadOptions {
@@ -157,6 +160,13 @@ export function createClient(o: ClientOptions): Client {
       for (const k of ['front', 'back', 'selfie'] as const) {
         const f = files[k];
         if (f) form.append(k, filePart(f, k));
+      }
+      if (files.chip) {
+        const { sod, dg1, dg2 } = files.chip;
+        form.append(
+          'chip',
+          JSON.stringify({ sod, dg1, ...(dg2 ? { dg2 } : {}) })
+        );
       }
       const xhr = newXhr();
       xhr.open('POST', `${base}/verify`);

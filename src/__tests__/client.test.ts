@@ -316,3 +316,18 @@ test('a session that already has a verification answers 409 session_completed', 
   assert.equal(out.ok, false);
   if (!out.ok) assert.equal(out.error.code, 'session_completed');
 });
+
+test('verify() sends the chip as one JSON field next to the photos', async () => {
+  const x = fakeXhr([{ status: 201, body: result }]);
+  const vn = createClient({ ...base, xhr: x.factory });
+  await vn.verify({
+    front: 'file:///f.jpg',
+    chip: { sod: 'AQID', dg1: 'BAU=', dg2: 'Bg==', accessProtocol: 'PACE' },
+  });
+  const form = x.sent[0]!.form;
+  assert.deepEqual(fields(form).sort(), ['chip', 'front']);
+  assert.deepEqual(
+    JSON.parse((form as unknown as { get(k: string): string }).get('chip')),
+    { sod: 'AQID', dg1: 'BAU=', dg2: 'Bg==' }
+  );
+});

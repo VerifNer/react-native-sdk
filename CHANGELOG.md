@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- NFC chip reading, off by default: `nfcAvailability`, `readChip`,
+  `cancelChipRead`, `mrzKeyFromMrz`, and `chip` in `verify`. The first native
+  code in the package (Android on JMRTD, iOS on NFCPassportReader), compiled
+  only when the app sets `verifnerNfcEnabled=true` (Android) and
+  `$VerifNerNfcEnabled = true` (iOS). See `docs/nfc.md`.
+
 ## 0.1.0-alpha.0
 
 First alpha: the `@verifner/web` 0.5 flow for React Native.

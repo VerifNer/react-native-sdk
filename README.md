@@ -170,6 +170,13 @@ interface CameraHandle {
 `src/adapters/vision-camera.tsx` is the reference (about 60 lines). Without
 `takeSnapshot` the shutter is simply always available.
 
+## NFC chip reading (optional)
+
+`readChip` reads the chip of a passport or of an ID card with a chip and
+`verify({ front, selfie, chip })` sends it for the API to authenticate. It is
+the package's only native code and is off by default; turning it on, usage
+and status are in [docs/nfc.md](docs/nfc.md).
+
 ## What the SDK does for you
 
 - **Live quality gate**, a few times a second: the region under the guide is
