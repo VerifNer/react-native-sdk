@@ -8,11 +8,12 @@ This is the only native code in the package, and it is **off by default**:
 an app that does not turn it on compiles a stub, gets no extra dependency or
 permission, and `nfcAvailability()` answers `'unavailable'`.
 
-Status: the bridge compiles on both platforms. The Android reader it wraps
-(JMRTD) has read real passports and ID cards in another VerifNer SDK that
-shares the same code, with both access protocols (BAC and PACE). This
-package's own bridge has not yet been run on a device, and nothing has been
-run on an iPhone.
+Status:
+
+- **Android: works on a physical phone.** From a React Native 0.81 app with
+  the reader turned on, a passport (opened with BAC) and an ID card with a
+  chip (opened with PACE) were each read in full: EF.SOD, EF.DG1 and EF.DG2.
+- **iOS: builds, not yet run on an iPhone.**
 
 ## Turning it on
 
