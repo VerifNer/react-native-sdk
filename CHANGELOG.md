@@ -7,6 +7,13 @@
   code in the package (Android on JMRTD, iOS on NFCPassportReader), compiled
   only when the app sets `verifnerNfcEnabled=true` (Android) and
   `$VerifNerNfcEnabled = true` (iOS). See `docs/nfc.md`.
+- `<VerifNerFlow nfc>` adds a chip step after the document photos: the key
+  comes from the API (`client.mrzKey`, `POST /v1/sessions/{id}/mrz`) or a
+  short form, and the chip goes out with the photos. `onStep` reports `chip`.
+- Fix: on Android the selfie always ended in "capture failed". The
+  vision-camera adapter saved it mirrored, a flipped EXIF orientation the
+  image editor reads as "not rotated" and then cannot crop. Selfies are now
+  saved unmirrored (`isMirrored={false}`); the preview is still a mirror.
 
 ## 0.1.0-alpha.0
 

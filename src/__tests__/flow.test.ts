@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { firstScreen, nextAfter, path, share } from '../core/flow';
+import { afterChip, firstScreen, nextAfter, path, share } from '../core/flow';
 
 const base = {
   showWelcome: true,
@@ -51,4 +51,31 @@ test('after each photo', () => {
   assert.equal(firstScreen('passport'), 'prepare');
   assert.equal(firstScreen('cni'), 'document');
   assert.equal(firstScreen(undefined), 'document');
+});
+
+test('the chip step sits after the document photos, and never for the paper CNI', () => {
+  const base = { showWelcome: false, selfie: true, chip: true };
+  assert.deepEqual(
+    path({ ...base, documentType: 'passport', doc: 'passport' }),
+    ['prepare', 'front', 'chip', 'selfiePrep', 'selfie', 'sending']
+  );
+  assert.ok(
+    path({ ...base, doc: 'cni' })
+      .join()
+      .includes('flip,back,chip')
+  );
+  assert.ok(!path({ ...base, doc: 'cni_old' }).includes('chip'));
+  assert.ok(!path({ ...base, chip: false, doc: 'cni' }).includes('chip'));
+});
+
+test('a confirmed document photo leads to the chip step when it is on', () => {
+  assert.equal(nextAfter('front', 'passport', true, true), 'chip');
+  assert.equal(nextAfter('front', 'cni', true, true), 'flip');
+  assert.equal(nextAfter('back', 'cni', true, true), 'chip');
+  assert.equal(nextAfter('front', 'cni_old', true, true), 'selfiePrep');
+  assert.equal(nextAfter('front', 'passport', false, true), 'chip');
+  assert.equal(nextAfter('selfie', 'passport', true, true), 'send');
+  assert.equal(nextAfter('front', 'passport', true), 'selfiePrep');
+  assert.equal(afterChip(true), 'selfiePrep');
+  assert.equal(afterChip(false), 'send');
 });

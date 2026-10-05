@@ -291,6 +291,50 @@ const S = {
     'La vérification ne peut pas aboutir pour le moment. Réessayez plus tard.',
     'The verification cannot go through right now. Try again later.',
   ],
+  // The chip step (NFC), after the document photos
+  chipTitle: ['Lisez la puce du document', 'Read the document’s chip'],
+  chipHelp: [
+    'Posez le dos du téléphone à plat sur le document et ne bougez plus pendant quelques secondes.',
+    'Lay the back of your phone flat on the document and keep still for a few seconds.',
+  ],
+  chipFinding: ['Préparation de la lecture…', 'Getting ready to read…'],
+  chipStart: ['Lire la puce', 'Read the chip'],
+  chipWaiting: [
+    'Approchez le téléphone du document…',
+    'Bring the phone to the document…',
+  ],
+  chipReading: ['Lecture en cours, ne bougez plus…', 'Reading, keep still…'],
+  chipCancel: ['Annuler', 'Cancel'],
+  chipSkip: ['Continuer sans la puce', 'Continue without the chip'],
+  chipKeyTitle: ['Vérifiez ces informations', 'Check these details'],
+  chipKeyHelp: [
+    'Elles figurent sur votre document et servent à ouvrir sa puce.',
+    'They are printed on your document and open its chip.',
+  ],
+  chipNumber: ['Numéro du document', 'Document number'],
+  chipBirth: ['Date de naissance (AAMMJJ)', 'Date of birth (YYMMDD)'],
+  chipExpiry: ['Date d’expiration (AAMMJJ)', 'Date of expiry (YYMMDD)'],
+  chipKeyBad: [
+    'Vérifiez le numéro et les deux dates (6 chiffres chacune).',
+    'Check the number and both dates (6 digits each).',
+  ],
+  chipContinue: ['Continuer', 'Continue'],
+  chipLost: [
+    'Le téléphone a bougé. Réessayez sans bouger.',
+    'The phone moved. Try again and keep still.',
+  ],
+  chipDenied: [
+    'La puce a refusé ces informations. Corrigez-les puis réessayez.',
+    'The chip refused these details. Correct them and try again.',
+  ],
+  chipNotDoc: [
+    'Ce n’est pas la puce d’un passeport ou d’une carte d’identité.',
+    'This is not the chip of a passport or an ID card.',
+  ],
+  chipFailed: [
+    'La puce n’a pas pu être lue. Réessayez.',
+    'The chip could not be read. Try again.',
+  ],
   retry: ['Réessayer', 'Try again'],
   close: ['Fermer', 'Close'],
 

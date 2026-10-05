@@ -13,6 +13,8 @@ Status:
 - **Android: works on a physical phone.** From a React Native 0.81 app with
   the reader turned on, a passport (opened with BAC) and an ID card with a
   chip (opened with PACE) were each read in full: EF.SOD, EF.DG1 and EF.DG2.
+  The guided flow with the chip step (`<VerifNerFlow nfc>`) ran end to end
+  with an ID card: photos, key read by the API, chip, selfie, verdict.
 - **iOS: builds, not yet run on an iPhone.**
 
 ## Turning it on
@@ -59,7 +61,27 @@ required so the app still installs on phones without NFC.
    <array><string>A0000002471001</string></array>
    ```
 
-## Usage
+## In the guided flow
+
+```tsx
+<VerifNerFlow sessionId={…} clientToken={…} apiUrl={…} camera={visionCamera} nfc />
+```
+
+With `nfc`, and when the phone can read a chip right now, the flow adds one
+step after the document photos (never for the paper CNI):
+
+1. It asks the API for the chip key, read from the photo that shows the MRZ
+   (`POST /v1/sessions/{id}/mrz`: the passport page, or the back of a card).
+2. The person holds the phone on the document while the chip is read, with a
+   progress bar.
+3. The flow goes on to the selfie and sends photos and chip together.
+
+If the API cannot read the key, or the chip refuses it, a three-field form
+asks the person for it. « Continuer sans la puce » is always there: the step
+is never a dead end. Without the native reader, on a phone without NFC, or
+with NFC off, the step does not show and the flow is the usual one.
+
+## Headless use
 
 ```ts
 import {
@@ -73,7 +95,8 @@ import {
 
 if ((await nfcAvailability()) === 'ready') {
   try {
-    const chip = await readChip(mrzKeyFromMrz(mrzLines), {
+    const key = (await vn.mrzKey(backOrPassportPhoto)) ?? mrzKeyFromMrz(mrzLines);
+    const chip = await readChip(key, {
       onProgress: ({ step, fraction }) => setProgress({ step, fraction }),
     });
     const out = await vn.verify({ front, back, selfie, chip });
@@ -96,12 +119,13 @@ if ((await nfcAvailability()) === 'ready') {
 ## The MRZ key
 
 The chip only opens with the document number, date of birth and date of
-expiry printed in the MRZ (`MrzKey`, dates as `YYMMDD`). The SDK does not read
-the MRZ on the device (the API does), so the app needs one of:
+expiry printed in the MRZ (`MrzKey`, dates as `YYMMDD`). Three ways to get it:
 
-- text recognition of the MRZ on the document photo, then
-  `mrzKeyFromMrz(lines)` (TD3 2×44, TD1 3×30, long card numbers handled);
-- a small form for the three values.
+- `client.mrzKey(photo)`: the API reads it from the photo, and answers only
+  when every MRZ check digit holds (null otherwise);
+- `mrzKeyFromMrz(lines)`, from MRZ lines the app read itself (TD3 2×44, TD1
+  3×30, long card numbers handled);
+- the three values typed by the person.
 
 ## What is sent
 
@@ -116,6 +140,7 @@ the app talks to.
 | Where | What |
 |---|---|
 | `src/nfc/` | `mrzKey.ts` (pure), `reader.ts` (the bridge to the native module `VerifNerNfc`). Tests in `src/__tests__/nfc.test.ts`. |
+| `src/ui/ChipStep.tsx` | The flow's chip step; `core/flow.ts` places it. |
 | `android/` | `VerifNerNfcModule` (reader mode). `src/nfc` holds the reader on JMRTD 0.7.42 + BouncyCastle (PACE when the chip offers it, else BAC); `src/nonfc` the stub. `build.gradle` picks one from `verifnerNfcEnabled`. |
 | `ios/` | `VerifNerNfc.m` exports the module; `nfc/` holds the reader on NFCPassportReader 2.x (CoreNFC), `nonfc/` the stub. The podspec picks one from `$VerifNerNfcEnabled`. |
 
@@ -125,7 +150,5 @@ OpenSSL-Universal Apache-2.0.
 
 ## Not done
 
-- A step in `<VerifNerFlow>`: where the chip reading goes, its texts, and
-  where the MRZ key comes from.
 - An Expo config plugin for the setup above.
 - Active / Chip Authentication (a cloned chip is not detected).

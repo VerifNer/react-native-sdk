@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { DeviceEventEmitter, NativeModules } from 'react-native';
 import { checkMrzKey, mrzKeyFromMrz } from '../nfc/mrzKey';
+import { chipFailure, chipProgress } from '../ui/ChipStep';
 import {
   ChipReadError,
   cancelChipRead,
@@ -174,5 +175,41 @@ describe('chip reader', () => {
       RangeError
     );
     assert.equal(asked, false);
+  });
+});
+
+describe('chip step', () => {
+  test('progress is mostly the portrait, and only moves forward', () => {
+    const steps = [
+      chipProgress(null),
+      chipProgress({ step: 'waiting', fraction: 0 }),
+      chipProgress({ step: 'access', fraction: 1 }),
+      chipProgress({ step: 'sod', fraction: 1 }),
+      chipProgress({ step: 'dg1', fraction: 1 }),
+      chipProgress({ step: 'dg2', fraction: 0.5 }),
+      chipProgress({ step: 'done', fraction: 1 }),
+    ];
+    assert.deepEqual(
+      steps,
+      [...steps].sort((a, b) => a - b)
+    );
+    assert.equal(steps[0], 0);
+    assert.equal(steps.at(-1), 1);
+    assert.ok(
+      Math.abs(chipProgress({ step: 'dg2', fraction: 0.5 }) - 0.6) < 1e-9
+    );
+  });
+
+  test('only a refused key sends the person back to the form', () => {
+    assert.deepEqual(chipFailure('accessDenied'), {
+      text: 'chipDenied',
+      askKey: true,
+    });
+    assert.deepEqual(chipFailure('tagLost'), {
+      text: 'chipLost',
+      askKey: false,
+    });
+    assert.deepEqual(chipFailure('cancelled'), { text: null, askKey: false });
+    assert.equal(chipFailure('failed').text, 'chipFailed');
   });
 });

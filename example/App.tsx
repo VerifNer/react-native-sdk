@@ -52,6 +52,9 @@ export default function App() {
           clientToken={session.clientToken}
           apiUrl={session.apiUrl}
           camera={visionCamera}
+          // Reads the document's chip after the photos, when the app was
+          // built with the NFC reader (docs/nfc.md); otherwise nothing changes.
+          nfc
           lang="fr"
           onComplete={(r) => void finish(r)}
           onError={(e) => console.warn('verifner', e.code)}

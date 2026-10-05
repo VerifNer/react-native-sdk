@@ -97,6 +97,7 @@ import { visionCamera } from '@verifner/react-native/vision-camera';
 | `branding` | object | the application's | Colour, logo, button shape, theme, texts. Normally set in the console (Personnalisation) and sent with the session; this prop replaces it. Entreprise plan |
 | `autoCapture` | boolean | `false` | Document photos take themselves once sharp and steady. By default the person taps a shutter that lights up when the view is right |
 | `precheck` | boolean | `true` | On "Vérifiez la photo", VerifNer's vision model says what to fix (wrong side, cut off, glare…). Advice only, never blocking |
+| `nfc` | boolean | `false` | After the document photos, read the document's chip over NFC and send it with them. Needs the native reader turned on ([docs/nfc.md](docs/nfc.md)); the step only shows when the phone can read a chip, and the person can skip it |
 | `showVerdict` | boolean | `false` | Show the verdict (verified, in review, not confirmed), never its reasons. By default: "Vérification envoyée" |
 | `pickImage` | `() => Promise<ImageFile \| null>` | | Offer the gallery for document photos (never the selfie) |
 | `onComplete` | `(result) => void` | | `{ id, verdict, score, document_type, latency_ms, created_at }` |

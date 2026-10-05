@@ -14,6 +14,7 @@ export type Step =
   | 'prepare'
   | 'front'
   | 'back'
+  | 'chip'
   | 'selfie'
   | 'review'
   | 'uploading'
@@ -27,6 +28,7 @@ export type ScreenKey =
   | 'front'
   | 'flip'
   | 'back'
+  | 'chip'
   | 'selfiePrep'
   | 'selfie'
   | 'sending';
@@ -38,13 +40,19 @@ export interface PathOptions {
   /** The document the person picked. */
   doc: Doc;
   selfie: boolean;
+  /** The chip is read over NFC after the document photos. */
+  chip?: boolean | undefined;
 }
+
+/** The paper CNI has no chip. */
+export const hasChip = (doc: Doc) => doc !== 'cni_old';
 
 export function path(o: PathOptions): ScreenKey[] {
   const p: ScreenKey[] = o.showWelcome ? ['welcome'] : [];
   if (o.documentType !== 'passport') p.push('document');
   p.push('prepare', 'front');
   if (o.doc === 'cni') p.push('flip', 'back');
+  if (o.chip && hasChip(o.doc)) p.push('chip');
   if (o.selfie) p.push('selfiePrep', 'selfie');
   p.push('sending');
   return p;
@@ -68,9 +76,16 @@ export function firstScreen(
 export function nextAfter(
   kind: Kind,
   doc: Doc,
-  selfie: boolean
-): 'flip' | 'selfiePrep' | 'send' {
+  selfie: boolean,
+  chip = false
+): 'flip' | 'chip' | 'selfiePrep' | 'send' {
   if (kind === 'front' && doc === 'cni') return 'flip';
+  if (kind !== 'selfie' && chip && hasChip(doc)) return 'chip';
   if (kind !== 'selfie' && selfie) return 'selfiePrep';
   return 'send';
+}
+
+/** Where the chip step leads, read or skipped. */
+export function afterChip(selfie: boolean): 'selfiePrep' | 'send' {
+  return selfie ? 'selfiePrep' : 'send';
 }
