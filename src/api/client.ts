@@ -16,6 +16,8 @@ import type {
   PrecheckIssue,
   VerificationResult,
 } from './types';
+import { checkMrzKey, type MrzKey } from '../nfc/mrzKey';
+import type { ChipData } from '../nfc/reader';
 
 export interface ClientOptions {
   /** Origin of the VerifNer API, e.g. https://api.verifner.com */
@@ -32,6 +34,8 @@ export type UploadFiles = {
   front: ImageFile | string;
   back?: ImageFile | string | undefined;
   selfie?: ImageFile | string | undefined;
+  /** The document's chip, read over NFC (`readChip`): sent as the `chip` field. */
+  chip?: ChipData | undefined;
 };
 
 export interface UploadOptions {
@@ -47,6 +51,9 @@ export interface UploadOptions {
 export type VerifyOutcome =
   | { ok: true; result: VerificationResult }
   | { ok: false; status: number; error: ApiError };
+
+/** The API gives its MRZ reader a few seconds; past this the person types the key. */
+export const MRZ_KEY_TIMEOUT_MS = 10_000;
 
 /** Past this the person has likely decided anyway; the answer would only distract. */
 export const PRECHECK_TIMEOUT_MS = 7000;
@@ -77,6 +84,12 @@ export interface Client {
     side: 'front' | 'back'
   ): Promise<PrecheckIssue | 'ok' | null>;
   verify(files: UploadFiles, o?: UploadOptions): Promise<VerifyOutcome>;
+  /**
+   * The chip access key read by the API from the photo that shows the MRZ
+   * (the passport data page, the back of a card). Null when it could not be
+   * read with certainty, or on any failure: ask the person instead.
+   */
+  mrzKey(image: ImageFile | string): Promise<MrzKey | null>;
 }
 
 const uriOf = (f: ImageFile | string) => (typeof f === 'string' ? f : f.uri);
@@ -158,6 +171,13 @@ export function createClient(o: ClientOptions): Client {
         const f = files[k];
         if (f) form.append(k, filePart(f, k));
       }
+      if (files.chip) {
+        const { sod, dg1, dg2 } = files.chip;
+        form.append(
+          'chip',
+          JSON.stringify({ sod, dg1, ...(dg2 ? { dg2 } : {}) })
+        );
+      }
       const xhr = newXhr();
       xhr.open('POST', `${base}/verify`);
       xhr.timeout = u.timeoutMs ?? 60_000;
@@ -217,5 +237,33 @@ export function createClient(o: ClientOptions): Client {
     };
   }
 
-  return { session, precheck, verify };
+  async function mrzKey(image: ImageFile | string): Promise<MrzKey | null> {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), MRZ_KEY_TIMEOUT_MS);
+    try {
+      const form = new FormData();
+      form.append('image', filePart(image, 'document'));
+      const r = await doFetch(`${base}/mrz`, {
+        method: 'POST',
+        headers: { authorization: auth },
+        body: form,
+        signal: ctl.signal,
+      });
+      if (!r.ok) return null;
+      const k = ((await r.json()) as { key?: Record<string, unknown> | null })
+        .key;
+      if (!k) return null;
+      return checkMrzKey({
+        documentNumber: String(k.document_number),
+        dateOfBirth: String(k.date_of_birth),
+        dateOfExpiry: String(k.date_of_expiry),
+      });
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  return { session, precheck, verify, mrzKey };
 }

@@ -316,3 +316,68 @@ test('a session that already has a verification answers 409 session_completed', 
   assert.equal(out.ok, false);
   if (!out.ok) assert.equal(out.error.code, 'session_completed');
 });
+
+test('verify() sends the chip as one JSON field next to the photos', async () => {
+  const x = fakeXhr([{ status: 201, body: result }]);
+  const vn = createClient({ ...base, xhr: x.factory });
+  await vn.verify({
+    front: 'file:///f.jpg',
+    chip: { sod: 'AQID', dg1: 'BAU=', dg2: 'Bg==', accessProtocol: 'PACE' },
+  });
+  const form = x.sent[0]!.form;
+  assert.deepEqual(fields(form).sort(), ['chip', 'front']);
+  assert.deepEqual(
+    JSON.parse((form as unknown as { get(k: string): string }).get('chip')),
+    { sod: 'AQID', dg1: 'BAU=', dg2: 'Bg==' }
+  );
+});
+
+test('mrzKey() asks the API for the chip key and answers null on anything else', async () => {
+  let seen: { url: string; method: string | undefined } | null = null;
+  const answer = (r: Response | Error) =>
+    createClient({
+      ...base,
+      fetch: (async (url: string, init: RequestInit) => {
+        seen = { url, method: init.method };
+        if (r instanceof Error) throw r;
+        return r;
+      }) as typeof fetch,
+    }).mrzKey('file:///back.jpg');
+
+  assert.deepEqual(
+    await answer(
+      json(200, {
+        key: {
+          document_number: 'L898902C3',
+          date_of_birth: '740812',
+          date_of_expiry: '120415',
+        },
+      })
+    ),
+    {
+      documentNumber: 'L898902C3',
+      dateOfBirth: '740812',
+      dateOfExpiry: '120415',
+    }
+  );
+  assert.deepEqual(seen, {
+    url: 'https://api.example.com/v1/sessions/ses_abc/mrz',
+    method: 'POST',
+  });
+  assert.equal(await answer(json(200, { key: null })), null);
+  assert.equal(await answer(json(404, { error: { code: 'not_found' } })), null);
+  assert.equal(await answer(new Error('offline')), null);
+  // A key that is not in MRZ form is not passed on.
+  assert.equal(
+    await answer(
+      json(200, {
+        key: {
+          document_number: 'x',
+          date_of_birth: '1974',
+          date_of_expiry: '',
+        },
+      })
+    ),
+    null
+  );
+});

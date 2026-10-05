@@ -38,6 +38,7 @@ import type {
 import type { CameraAdapter } from '../camera/types';
 import { prepareUpload } from '../camera/process';
 import {
+  afterChip,
   firstScreen,
   nextAfter,
   share as shareOf,
@@ -50,7 +51,9 @@ import {
 import { failureFor, precheckMessage, type Failure } from '../core/outcome';
 import { palette as makePalette } from '../core/theme';
 import { t, type Key, type Lang } from '../i18n';
+import { nfcAvailability, type ChipData } from '../nfc/reader';
 import { CameraScreen } from './CameraScreen';
+import { ChipStep } from './ChipStep';
 import {
   FLIP_ILLUSTRATION,
   I,
@@ -96,6 +99,13 @@ export interface VerifNerFlowProps {
   autoCapture?: boolean;
   /** Check each document photo with VerifNer's vision model and say what to fix before confirming. Advice only. Default true. */
   precheck?: boolean;
+  /**
+   * After the document photos, read the document's chip over NFC and send it
+   * with them. Only when the app was built with the NFC reader (docs/nfc.md)
+   * and the phone has NFC turned on; otherwise the step does not show. The
+   * person can always go on without it. Default false.
+   */
+  nfc?: boolean;
   /** Look of the flow; by default the one the API sends with the session. */
   branding?: Branding;
   /**
@@ -112,7 +122,8 @@ export interface VerifNerFlowProps {
   style?: StyleProp<ViewStyle>;
 }
 
-type PageScreen = 'welcome' | 'document' | 'prepare' | 'flip' | 'selfiePrep';
+type PageScreen =
+  'welcome' | 'document' | 'prepare' | 'flip' | 'chip' | 'selfiePrep';
 type Overlay =
   | { name: 'camera'; kind: Kind }
   | { name: 'review'; kind: Kind; image: ImageFile }
@@ -133,6 +144,7 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
     showVerdict = false,
     autoCapture = false,
     precheck = true,
+    nfc = false,
     pickImage,
   } = props;
   const client = useMemo(
@@ -154,6 +166,19 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   const history = useRef<PageScreen[]>([]);
   const shots = useRef<Partial<Record<Kind, ImageFile>>>({});
+  const chip = useRef<ChipData | null>(null);
+  // The chip step shows only when the phone can read one right now.
+  const [chipReady, setChipReady] = useState(false);
+  useEffect(() => {
+    if (!nfc) return setChipReady(false);
+    let on = true;
+    nfcAvailability()
+      .then((a) => on && setChipReady(a === 'ready'))
+      .catch(() => {});
+    return () => {
+      on = false;
+    };
+  }, [nfc]);
   const alive = useRef(true);
 
   // The latest callbacks, without making every handler depend on them.
@@ -170,6 +195,7 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
     documentType,
     doc,
     selfie,
+    chip: chipReady,
   };
   const share = (k: ScreenKey) => shareOf(pathOpts, k);
 
@@ -245,7 +271,9 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
       ? 'intro'
       : page === 'document'
         ? 'document'
-        : 'prepare';
+        : page === 'chip'
+          ? 'chip'
+          : 'prepare';
   useEffect(() => {
     cb.current.onStep?.(step);
   }, [step]);
@@ -298,7 +326,7 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
     if (!front) return fail(failureFor('unreadable'));
     try {
       const out = await client.verify(
-        { front, back, selfie: face },
+        { front, back, selfie: face, chip: chip.current ?? undefined },
         {
           onProgress: (f) => {
             if (!alive.current) return;
@@ -323,11 +351,21 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
   const confirm = useCallback(
     (kind: Kind, image: ImageFile) => {
       shots.current[kind] = image;
-      const n = nextAfter(kind, doc, selfie);
+      const n = nextAfter(kind, doc, selfie, chipReady);
       if (n === 'send') void send();
       else show(n);
     },
-    [doc, selfie, send, show]
+    [doc, selfie, chipReady, send, show]
+  );
+
+  /** The chip step is over, with a chip or without. */
+  const leaveChip = useCallback(
+    (read: ChipData | null) => {
+      chip.current = read;
+      if (afterChip(selfie) === 'send') void send();
+      else show('selfiePrep');
+    },
+    [selfie, send, show]
   );
 
   const retry = useCallback(
@@ -335,6 +373,7 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
       switch (f.retry) {
         case 'retake':
           shots.current = {};
+          chip.current = null;
           history.current = [];
           return show('prepare', false);
         case 'camera':
@@ -514,6 +553,18 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
         doc={doc}
         onShoot={() => void openCamera('front')}
         onUpload={pickImage ? () => void fromGallery('front') : undefined}
+      />
+    );
+  } else if (page === 'chip') {
+    body = (
+      <ChipStep
+        share={share('chip')}
+        onBack={back}
+        // The MRZ is on the passport's data page, and on the back of a card.
+        photo={shots.current.back ?? shots.current.front}
+        findKey={(photo) => client.mrzKey(photo)}
+        onDone={(read) => leaveChip(read)}
+        onSkip={() => leaveChip(null)}
       />
     );
   } else if (page === 'flip') {
@@ -961,8 +1012,18 @@ function Review({
       foot={
         <View style={s.btns}>
           {/* A warning makes retaking the suggested action; confirming still works. */}
-          <Button label={T('retake')} onPress={onRetake} primary={warn} />
-          <Button label={T('confirm')} onPress={onConfirm} primary={!warn} />
+          <Button
+            label={T('retake')}
+            onPress={onRetake}
+            primary={warn}
+            style={s.btnInRow}
+          />
+          <Button
+            label={T('confirm')}
+            onPress={onConfirm}
+            primary={!warn}
+            style={s.btnInRow}
+          />
         </View>
       }
     >

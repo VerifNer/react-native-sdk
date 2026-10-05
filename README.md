@@ -1,5 +1,7 @@
 # @verifner/react-native
 
+**English** · [Français](./README.fr.md)
+
 > **Alpha** (`0.1.0-alpha.0`). The API may change before 0.1.0; see
 > [What the alpha does not do yet](#what-the-alpha-does-not-do-yet).
 
@@ -9,77 +11,297 @@ compression for 3G, upload with a short-lived client token. The React Native
 counterpart of [`@verifner/web`](https://docs.verifner.com/guides/web-sdk):
 same session flow, same screens, same French and English copy.
 
+## Contents
+
+- [How it works](#how-it-works)
+- [Before you start](#before-you-start)
+- **Integration, step by step**
+  1. [Your server: open a session](#step-1-your-server-opens-a-session)
+  2. [Your app: install the SDK](#step-2-install-the-sdk)
+  3. [Your app: allow the camera](#step-3-allow-the-camera)
+  4. [Your app: show the flow](#step-4-show-the-flow)
+  5. [Your server: read the decision](#step-5-your-server-reads-the-decision)
+  6. [Test on a real phone](#step-6-test-on-a-real-phone)
+  7. [Go live](#step-7-go-live)
+- [Troubleshooting](#troubleshooting)
+- Reference: [props](#props), [errors](#errors-shown-in-the-app),
+  [headless use](#headless-use), [another camera library](#another-camera-library),
+  [NFC chip reading](#nfc-chip-reading-optional)
+
 ## How it works
 
-1. Your server calls `POST /v1/sessions` with the **secret key** and gets
-   `{ id, client_token }` (15 minutes, single use).
-2. Your app renders `<VerifNerFlow>` with those two values. The secret key
-   never reaches the phone.
-3. The SDK uploads to `POST /v1/sessions/:id/verify` and calls `onComplete`.
-4. Your server decides from the `verification.completed` webhook or
-   `GET /v1/sessions/:id`, **never from the app**: a result shown in the app
-   can be tampered with.
+Three parties, and one rule: **the secret key stays on your server**.
 
-## Install
-
-```sh
-npm install @verifner/react-native \
-  react-native-svg @react-native-community/image-editor \
-  react-native-vision-camera@^4.6
-cd ios && pod install
+```mermaid
+sequenceDiagram
+  participant A as Your app (this SDK)
+  participant S as Your server
+  participant V as VerifNer API
+  A->>S: "I want to verify this customer"
+  S->>V: POST /v1/sessions (secret key)
+  V-->>S: id + client_token (15 minutes, one use)
+  S-->>A: id + client_token
+  A->>V: photos and selfie (client_token)
+  V-->>A: "received" (shown to the person)
+  V->>S: webhook verification.completed (the verdict)
 ```
 
-| Peer dependency | Why |
+1. Your **server** opens a session with your secret key and gets a session
+   `id` and a `client_token`.
+2. Your **app** gives those two values to `<VerifNerFlow>`. The SDK guides the
+   person (document, selfie), checks the photos, and uploads them.
+3. VerifNer answers with a verdict: `verified`, `review` or `rejected`.
+4. Your **server** reads that verdict from the webhook or from
+   `GET /v1/sessions/:id`, and decides what happens to the customer.
+
+> **Never decide from the app.** What the app receives is for display only: a
+> modified app can show anything. The decision is the one your server reads.
+
+## Before you start
+
+| You need | Notes |
 |---|---|
-| `react-native` ≥ 0.74, `react` ≥ 18.2 | |
-| `react-native-svg` ≥ 15 | Icons and illustrations |
-| `@react-native-community/image-editor` ≥ 4.2 | Crop to the guide, resize to 1600 px, JPEG at about 300 KB |
-| `react-native-vision-camera` ^4.6 | The default camera. Optional: any camera library fits behind a [small adapter](#another-camera-library) |
+| A VerifNer account and a **test key** (`vn_test_…`) | Console → Clés API. Test keys never store images and are never billed |
+| A server you control | Any language. It holds the secret key and talks to the VerifNer API |
+| A React Native app, 0.74 or newer | Bare React Native, or Expo with a **development build**. Expo Go cannot load the camera library |
+| A real phone for testing | Simulators have no usable camera for documents |
 
-Camera permission:
+## Step 1: your server opens a session
 
-- **iOS**, `Info.plist`: `NSCameraUsageDescription`, e.g. « VerifNer utilise
-  la caméra pour photographier votre pièce d'identité et prendre un selfie. »
-- **Android**, `AndroidManifest.xml`:
-  `<uses-permission android:name="android.permission.CAMERA" />`
-
-## 1. Open a session on your server
+Add one route to your server. It is called by your app when a customer starts
+a verification.
 
 ```js
+// POST /kyc/session  → { sessionId, clientToken }
 app.post('/kyc/session', async (req, res) => {
   const r = await fetch('https://api.verifner.com/v1/sessions', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${process.env.VERIFNER_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ reference: req.user.id }), // document_type: 'cni' | 'passport' is optional
+    headers: {
+      Authorization: `Bearer ${process.env.VERIFNER_API_KEY}`, // vn_test_… or vn_live_…
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      reference: req.user.id, // your own id for this customer, returned to you as is
+      // document_type: 'cni' | 'passport'  (optional: otherwise the person chooses)
+    }),
   });
+  if (!r.ok) return res.status(502).json({ error: 'could not open a session' });
   const s = await r.json();
+  // Keep s.id with the customer: it is how you find the verdict later.
+  await db.kyc.insert({ userId: req.user.id, sessionId: s.id, status: 'pending' });
   res.json({ sessionId: s.id, clientToken: s.client_token });
 });
 ```
 
-## 2. Render the flow
+- Protect this route like any other in your app (the customer is signed in).
+- A session lasts **15 minutes** and accepts **one** successful upload. Open a
+  new one for each attempt; never store or reuse a `client_token`.
+- Send **only** `id` and `client_token` to the app. The key itself never
+  leaves the server.
+
+## Step 2: install the SDK
+
+```sh
+npm install @verifner/react-native \
+  react-native-vision-camera@^4.6 \
+  react-native-svg \
+  @react-native-community/image-editor \
+  react-native-safe-area-context
+cd ios && pod install
+```
+
+| Package | Why |
+|---|---|
+| `react-native-vision-camera` ^4.6 | The camera. Any other camera library fits behind a [small adapter](#another-camera-library) |
+| `react-native-svg` ≥ 15 | Icons and illustrations |
+| `@react-native-community/image-editor` ≥ 4.2 | Crops the photo to the guide and compresses it to about 300 KB |
+| `react-native-safe-area-context` | Keeps the flow clear of the status and navigation bars. Most apps already have it |
+
+Expo: add the packages, then `npx expo prebuild` and run a development build.
+
+## Step 3: allow the camera
+
+**iOS**, in `ios/<YourApp>/Info.plist`:
+
+```xml
+<key>NSCameraUsageDescription</key>
+<string>Nous utilisons la caméra pour photographier votre pièce d'identité et prendre un selfie.</string>
+```
+
+**Android**, in `android/app/src/main/AndroidManifest.xml`:
+
+```xml
+<uses-permission android:name="android.permission.CAMERA" />
+```
+
+The SDK asks the person for the permission itself, the first time the camera
+opens. Rebuild the app after these changes.
+
+## Step 4: show the flow
+
+One screen: ask your server for a session, then render `<VerifNerFlow>` with
+it. This is a complete screen you can copy.
 
 ```tsx
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { VerifNerFlow } from '@verifner/react-native';
 import { visionCamera } from '@verifner/react-native/vision-camera';
 
-<SafeAreaView style={{ flex: 1 }}>
-  <VerifNerFlow
-    sessionId={sessionId}
-    clientToken={clientToken}
-    apiUrl="https://api.verifner.com"
-    camera={visionCamera}
-    lang="fr"
-    onComplete={(result) => navigation.replace('KycThanks')}
-    onError={(e) => console.warn(e.code)}
-    onExit={() => navigation.goBack()}
-  />
-</SafeAreaView>
+type Session = { sessionId: string; clientToken: string };
+
+export function KycScreen({ navigation }) {
+  const insets = useSafeAreaInsets();
+  const [session, setSession] = useState<Session | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  // 1. Ask YOUR server for a session (step 1).
+  useEffect(() => {
+    api
+      .post('/kyc/session')
+      .then((r) => setSession(r.data))
+      .catch(() => setFailed(true));
+  }, []);
+
+  if (failed) return <Text>Impossible de démarrer la vérification.</Text>;
+  if (!session) return <ActivityIndicator />;
+
+  // 2. Hand it to the flow. The SDK does the rest.
+  return (
+    <VerifNerFlow
+      sessionId={session.sessionId}
+      clientToken={session.clientToken}
+      apiUrl="https://api.verifner.com"
+      camera={visionCamera}
+      lang="fr"
+      // Keeps the content clear of the status and navigation bars.
+      style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}
+      // The photos are in. Show a waiting screen; your server has the verdict.
+      onComplete={() => navigation.replace('KycPending')}
+      // The person leaves (close button, Android back on the first screen).
+      onExit={() => navigation.goBack()}
+      // An error was shown to the person: for your logs.
+      onError={(e) => console.warn('kyc', e.code)}
+    />
+  );
+}
 ```
 
-`example/App.tsx` is a whole integration on one screen, and
-`example/server.mjs` the stand-in for your server
-(`VERIFNER_API_KEY=vn_test_… node example/server.mjs`).
+Three things to get right:
+
+- **`SafeAreaProvider`** must wrap your app once, at the root (see the
+  [library's setup](https://github.com/AppAndFlow/react-native-safe-area-context#usage)).
+  Without the padding above, the flow sits under Android's status and
+  navigation bars. React Native's own `SafeAreaView` does nothing on Android.
+- **Give the flow the whole screen.** It fills its parent (`flex: 1`); do not
+  put it in a scroll view or under your own header.
+- **`onComplete` means "photos received", not "verified".** By default the
+  person sees « Vérification envoyée ». Move them to a waiting screen and let
+  your server tell the app the outcome.
+
+`example/App.tsx` is this screen in full, and `example/server.mjs` a stand-in
+for step 1 (`VERIFNER_API_KEY=vn_test_… node example/server.mjs`).
+
+## Step 5: your server reads the decision
+
+The verdict arrives on your server, in one of two ways. Use the webhook in
+production; reading the session is fine while you build.
+
+**A. Webhook (recommended).** Add an endpoint in the console (Webhooks). At
+each verdict VerifNer sends a signed `POST`:
+
+```js
+app.post('/webhooks/verifner', express.raw({ type: 'application/json' }), async (req, res) => {
+  // Verify the VerifNer-Signature header first: see the webhook guide below.
+  const event = JSON.parse(req.body);
+  if (event.type === 'verification.completed') {
+    const v = event.data; // { id, verdict, final_verdict, score, document_type, ... }
+    await onVerdict(v.final_verdict ?? v.verdict, v);
+  }
+  res.sendStatus(200);
+});
+```
+
+Check the signature before trusting the body:
+[webhook guide](https://docs.verifner.com/guides/webhooks).
+
+**B. Read the session.** With the session `id` you kept in step 1:
+
+```js
+const r = await fetch(`https://api.verifner.com/v1/sessions/${sessionId}`, {
+  headers: { Authorization: `Bearer ${process.env.VERIFNER_API_KEY}` },
+});
+const s = await r.json();
+// s.status: 'pending' | 'completed' | 'expired'
+// s.result: null until completed, then { verdict, final_verdict, score, document_type }
+```
+
+**What to do with the verdict:**
+
+| `verdict` | Meaning | What you do |
+|---|---|---|
+| `verified` | Every check passed (score 0.90 or more) | Accept the customer |
+| `review` | A doubt (score 0.60 to 0.89) | A person on your team looks at it in the console (Sessions). Their decision arrives as `final_verdict`, in a second webhook |
+| `rejected` | A check failed (score under 0.60) | Refuse, or let the customer try again with a new session |
+
+When `final_verdict` is set, it replaces `verdict`.
+
+## Step 6: test on a real phone
+
+Use your **test key**. Nothing is stored or billed.
+
+1. Start your server with `VERIFNER_API_KEY=vn_test_…`.
+2. Run the app on a physical phone and open your KYC screen. The welcome
+   screen shows a « MODE TEST » badge.
+3. Go through the flow: document, selfie, sending.
+4. Check that your server received the verdict (step 5), and that the session
+   appears in the console under Sessions, in test mode.
+
+Check these before you call it done:
+
+- [ ] On Android and on iOS, nothing sits under the status bar or the
+      navigation bar, and « Sécurisé par VerifNer » shows under the button.
+- [ ] After each document photo, the review picture shows the document
+      filling the frame.
+- [ ] The selfie is accepted and the flow reaches « Vérification envoyée ».
+- [ ] Refusing the camera permission shows a screen with a button to the
+      phone's settings.
+- [ ] Turning the network off during sending shows a retry, and the retry
+      works.
+- [ ] A session left open for 15 minutes shows « Session expirée », and a new
+      session works.
+- [ ] Your server decides from the webhook or the session, never from
+      `onComplete`.
+
+## Step 7: go live
+
+1. In the console, accept the terms to open live mode (owner or admin), and
+   make sure the prepaid wallet has a balance if your plan needs one.
+2. Create a **live key** (`vn_live_…`) and put it on your server in place of
+   the test key. Nothing changes in the app.
+3. Point your production webhook endpoint at your production server.
+4. Run one real verification end to end before opening it to customers.
+
+In live mode a verification with an empty wallet is refused before any work
+(`insufficient_balance`); the person sees « Service momentanément
+indisponible ».
+
+## Troubleshooting
+
+| What you see | Cause | Fix |
+|---|---|---|
+| The flow is under the clock, or its button under the navigation bar (Android) | The flow was not given the safe area | Pass the insets as padding (step 4), with `SafeAreaProvider` at the root of the app |
+| The app crashes or shows a red screen when the camera opens, in Expo Go | Expo Go cannot load native camera code | Use a development build (`npx expo prebuild`, then run it) |
+| « Caméra inaccessible » straight away | Permission missing from `Info.plist` or the manifest, or the app was not rebuilt | Step 3, then rebuild |
+| « Session expirée » on the first screen | The session is older than 15 minutes, or was already used | Open a new session for each attempt (step 1); never reuse one |
+| `session_invalid` in `onError` | Wrong `sessionId` / `clientToken`, or `apiUrl` points at another environment than the key | Send the app exactly what `POST /v1/sessions` returned, and use the same API in both places |
+| « Pas de connexion » although the phone is online | The app cannot reach `apiUrl` (a local address, plain `http://` blocked by the OS) | Use `https://api.verifner.com`. For a local API on Android, `adb reverse` and allow cleartext in debug only |
+| The verdict never reaches your server | No webhook endpoint for that mode, or it answers an error | Console → Webhooks: check the endpoint and its delivery log. Test and live endpoints are separate |
+| « Service momentanément indisponible » | Live key and empty wallet (`insufficient_balance`) | Top up in the console (Portefeuille) |
+
+Still stuck: the console's Journaux page lists every call your key and
+sessions made, with its error code.
 
 ## Props
 
@@ -97,15 +319,16 @@ import { visionCamera } from '@verifner/react-native/vision-camera';
 | `branding` | object | the application's | Colour, logo, button shape, theme, texts. Normally set in the console (Personnalisation) and sent with the session; this prop replaces it. Entreprise plan |
 | `autoCapture` | boolean | `false` | Document photos take themselves once sharp and steady. By default the person taps a shutter that lights up when the view is right |
 | `precheck` | boolean | `true` | On "Vérifiez la photo", VerifNer's vision model says what to fix (wrong side, cut off, glare…). Advice only, never blocking |
+| `nfc` | boolean | `false` | After the document photos, read the document's chip over NFC and send it with them. Needs the native reader turned on ([docs/nfc.md](docs/nfc.md)); the step only shows when the phone can read a chip, and the person can skip it |
 | `showVerdict` | boolean | `false` | Show the verdict (verified, in review, not confirmed), never its reasons. By default: "Vérification envoyée" |
 | `pickImage` | `() => Promise<ImageFile \| null>` | | Offer the gallery for document photos (never the selfie) |
 | `onComplete` | `(result) => void` | | `{ id, verdict, score, document_type, latency_ms, created_at }` |
 | `onError` | `({ code, message }) => void` | | An error shown to the person |
-| `onStep` | `(step) => void` | | `intro`, `document`, `prepare`, `front`, `back`, `selfie`, `review`, `uploading`, `result`, `error` |
+| `onStep` | `(step) => void` | | `intro`, `document`, `prepare`, `front`, `back`, `chip`, `selfie`, `review`, `uploading`, `result`, `error` |
 | `onExit` | `() => void` | | Adds a close button on the last screen and on errors, and handles Android's back on the first screen |
 | `style` | ViewStyle | | Style of the root view |
 
-The flow fills its parent (`flex: 1`). Wrap it in a safe area.
+The flow fills its parent (`flex: 1`); keep it clear of the system bars as in [step 4](#step-4-show-the-flow).
 
 ### Gallery
 
@@ -169,6 +392,25 @@ interface CameraHandle {
 
 `src/adapters/vision-camera.tsx` is the reference (about 60 lines). Without
 `takeSnapshot` the shutter is simply always available.
+
+## NFC chip reading (optional)
+
+Passports and ID cards with a chip carry a copy of their data signed by the
+issuing state. With the NFC reader turned on, add one prop:
+
+```tsx
+<VerifNerFlow {...} nfc />
+```
+
+After the document photos the flow then asks the person to hold the phone on
+the document, reads the chip, and sends it with the photos; the API checks
+the state's signature. The step only shows on a phone that can read a chip,
+never for the paper CNI, and the person can skip it.
+
+The reader is the package's only native code and is **off by default**: it
+is compiled only when the app asks for it. Turning it on (one line per
+platform, plus the iOS NFC capability), headless use and status are in
+[docs/nfc.md](docs/nfc.md).
 
 ## What the SDK does for you
 

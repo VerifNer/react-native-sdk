@@ -51,5 +51,18 @@ export {
   type Guide,
 } from './core/guides';
 export { t, type Lang } from './i18n';
+export { checkMrzKey, mrzKeyFromMrz, type MrzKey } from './nfc/mrzKey';
+export {
+  nfcAvailability,
+  readChip,
+  cancelChipRead,
+  ChipReadError,
+  type ChipData,
+  type ChipReadErrorCode,
+  type ChipReadOptions,
+  type ChipReadProgress,
+  type ChipReadStep,
+  type NfcAvailability,
+} from './nfc/reader';
 
 export const version = '0.1.0-alpha.0';
