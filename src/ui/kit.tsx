@@ -42,6 +42,8 @@ interface TxtProps {
   style?: StyleProp<TextStyle>;
   children: ReactNode;
   numberOfLines?: number;
+  /** With `numberOfLines`: shrink the text slightly rather than cut or wrap it. */
+  fit?: boolean;
   accessibilityRole?: 'header' | 'text' | 'link';
   /** Works nested in another Txt, unlike a Pressable: inline links. */
   onPress?: () => void;
@@ -51,6 +53,7 @@ export function Txt({
   style,
   children,
   numberOfLines,
+  fit,
   accessibilityRole,
   onPress,
 }: TxtProps) {
@@ -63,6 +66,8 @@ export function Txt({
         style,
       ]}
       numberOfLines={numberOfLines}
+      adjustsFontSizeToFit={fit}
+      minimumFontScale={fit ? 0.85 : undefined}
       accessibilityRole={accessibilityRole}
       onPress={onPress}
     >
@@ -149,7 +154,12 @@ export function Secured() {
   if (!showSecured) return null;
   return (
     <View style={s.secured}>
-      <Txt style={[s.small, { color: palette.soft }]}>{T('secured')}</Txt>
+      {/* One line that may shrink a little: Android can give this label a
+          box a pixel too narrow (odd screen densities, a larger system font)
+          and would otherwise wrap its last word onto a line that does not show. */}
+      <Txt style={[s.small, { color: palette.soft }]} numberOfLines={1} fit>
+        {T('secured')}
+      </Txt>
       <Svg
         xml={MARK}
         palette={palette}
@@ -157,7 +167,11 @@ export function Secured() {
         width={14}
         height={16}
       />
-      <Txt style={[s.small, { color: palette.text, fontWeight: '700' }]}>
+      <Txt
+        style={[s.small, { color: palette.text, fontWeight: '700' }]}
+        numberOfLines={1}
+        fit
+      >
         VerifNer
       </Txt>
     </View>
@@ -485,8 +499,10 @@ export const s = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
   },
+  // No `flex: 1` here: in a column (the page foot) it gives the button a
+  // zero basis, the foot is measured without it, and what follows the button
+  // falls off the screen. Buttons sharing a row take `btnInRow`.
   btn: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -496,6 +512,7 @@ export const s = StyleSheet.create({
   },
   btnText: { fontSize: 17.5, fontWeight: '700' },
   btns: { flexDirection: 'row', gap: 12 },
+  btnInRow: { flex: 1 },
   tips: { marginTop: 22, gap: 14 },
   tipRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   tipIcon: {

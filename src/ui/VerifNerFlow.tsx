@@ -1012,8 +1012,18 @@ function Review({
       foot={
         <View style={s.btns}>
           {/* A warning makes retaking the suggested action; confirming still works. */}
-          <Button label={T('retake')} onPress={onRetake} primary={warn} />
-          <Button label={T('confirm')} onPress={onConfirm} primary={!warn} />
+          <Button
+            label={T('retake')}
+            onPress={onRetake}
+            primary={warn}
+            style={s.btnInRow}
+          />
+          <Button
+            label={T('confirm')}
+            onPress={onConfirm}
+            primary={!warn}
+            style={s.btnInRow}
+          />
         </View>
       }
     >
