@@ -106,6 +106,7 @@
     "react": "^19.3.0",
     "react-native": "^0.81.6",
     "react-native-builder-bob": "^0.43.1",
+    "react-native-safe-area-context": "^5.10.1",
     "react-native-svg": "^15.15.5",
     "react-native-vision-camera": "^4.7.3",
     "typescript": "^5.9.3"

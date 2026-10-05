@@ -14,6 +14,13 @@
   vision-camera adapter saved it mirrored, a flipped EXIF orientation the
   image editor reads as "not rotated" and then cannot crop. Selfies are now
   saved unmirrored (`isMirrored={false}`); the preview is still a mirror.
+- Fix: on Android the photo was cropped wider than the guide, so the document
+  looked far away. The preview followed the 16:9 video stream while the photo
+  is 4:3; the vision-camera adapter now enables video on iOS only, and the
+  Android preview has the photo's shape.
+- The example and the README wrap the flow in `react-native-safe-area-context`:
+  React Native's own `SafeAreaView` leaves the flow under Android's system
+  bars.
 
 ## 0.1.0-alpha.0
 

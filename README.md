@@ -62,20 +62,29 @@ app.post('/kyc/session', async (req, res) => {
 ```tsx
 import { VerifNerFlow } from '@verifner/react-native';
 import { visionCamera } from '@verifner/react-native/vision-camera';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-<SafeAreaView style={{ flex: 1 }}>
-  <VerifNerFlow
-    sessionId={sessionId}
-    clientToken={clientToken}
-    apiUrl="https://api.verifner.com"
-    camera={visionCamera}
-    lang="fr"
-    onComplete={(result) => navigation.replace('KycThanks')}
-    onError={(e) => console.warn(e.code)}
-    onExit={() => navigation.goBack()}
-  />
-</SafeAreaView>
+const insets = useSafeAreaInsets();
+
+<VerifNerFlow
+  sessionId={sessionId}
+  clientToken={clientToken}
+  apiUrl="https://api.verifner.com"
+  camera={visionCamera}
+  lang="fr"
+  style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}
+  onComplete={(result) => navigation.replace('KycThanks')}
+  onError={(e) => console.warn(e.code)}
+  onExit={() => navigation.goBack()}
+/>
 ```
+
+Keep the flow clear of the system bars: it fills the view it is given. Pass
+the insets of `react-native-safe-area-context` as padding (the flow then
+paints its own background behind the bars), or wrap it in that library's
+`SafeAreaView`. React Native's own `SafeAreaView` does nothing on Android:
+since Android 15 apps draw edge to edge, and the flow would sit under the
+status and navigation bars.
 
 `example/App.tsx` is a whole integration on one screen, and
 `example/server.mjs` the stand-in for your server
