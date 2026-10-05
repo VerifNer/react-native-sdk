@@ -4,7 +4,7 @@
 //   import { visionCamera } from '@verifner/react-native/vision-camera';
 //   <VerifNerFlow camera={visionCamera} … />
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
-import { Image } from 'react-native';
+import { Image, Platform } from 'react-native';
 import {
   Camera,
   useCameraDevice,
@@ -86,8 +86,11 @@ const VisionCameraView = forwardRef<CameraHandle, CameraViewProps>(
         // reads as "not rotated" and then refuses to crop, and a true image is
         // what the face comparison wants anyway. The preview stays a mirror.
         isMirrored={false}
-        // iOS takes snapshots from the video pipeline.
-        video
+        // iOS takes snapshots from the video pipeline. Android does not need
+        // it, and with it the preview follows the 16:9 video stream while the
+        // photo is 4:3: the photo then shows more than the screen did, and the
+        // crop to the guide comes out too wide (the document looks far away).
+        video={Platform.OS === 'ios'}
         resizeMode="cover"
         onInitialized={onReady}
         onError={(e) =>
