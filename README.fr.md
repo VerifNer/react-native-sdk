@@ -1,0 +1,495 @@
+# @verifner/react-native
+
+[English](./README.md) · **Français**
+
+> **Alpha** (`0.1.0-alpha.0`). L'API peut encore changer avant la 0.1.0 ; voir
+> [Ce que l'alpha ne fait pas encore](#ce-que-lalpha-ne-fait-pas-encore).
+
+Capture d'identité guidée pour l'API de vérification VerifNer, dans une
+application React Native : recto du document (et verso pour une CNI), selfie,
+contrôle de qualité en direct, compression pour la 3G, envoi avec un jeton
+client de courte durée. C'est l'équivalent React Native de
+[`@verifner/web`](https://docs.verifner.com/guides/web-sdk) : même parcours,
+mêmes écrans, mêmes textes en français et en anglais.
+
+## Sommaire
+
+- [Comment ça marche](#comment-ça-marche)
+- [Avant de commencer](#avant-de-commencer)
+- **L'intégration, étape par étape**
+  1. [Votre serveur ouvre une session](#étape-1--votre-serveur-ouvre-une-session)
+  2. [Installer le SDK](#étape-2--installer-le-sdk)
+  3. [Autoriser la caméra](#étape-3--autoriser-la-caméra)
+  4. [Afficher le parcours](#étape-4--afficher-le-parcours)
+  5. [Votre serveur lit la décision](#étape-5--votre-serveur-lit-la-décision)
+  6. [Tester sur un vrai téléphone](#étape-6--tester-sur-un-vrai-téléphone)
+  7. [Passer en production](#étape-7--passer-en-production)
+- [Dépannage](#dépannage)
+- Référence : [propriétés](#propriétés), [erreurs](#erreurs-affichées-dans-lapplication),
+  [utilisation sans interface](#utilisation-sans-interface),
+  [une autre bibliothèque de caméra](#une-autre-bibliothèque-de-caméra),
+  [lecture de la puce NFC](#lecture-de-la-puce-nfc-facultatif)
+
+## Comment ça marche
+
+Trois acteurs, et une règle : **la clé secrète reste sur votre serveur**.
+
+```mermaid
+sequenceDiagram
+  participant A as Votre application (ce SDK)
+  participant S as Votre serveur
+  participant V as API VerifNer
+  A->>S: « Je veux vérifier ce client »
+  S->>V: POST /v1/sessions (clé secrète)
+  V-->>S: id + client_token (15 minutes, un seul usage)
+  S-->>A: id + client_token
+  A->>V: photos et selfie (client_token)
+  V-->>A: « reçu » (affiché à la personne)
+  V->>S: webhook verification.completed (le verdict)
+```
+
+1. Votre **serveur** ouvre une session avec votre clé secrète et reçoit un
+   `id` de session et un `client_token`.
+2. Votre **application** passe ces deux valeurs à `<VerifNerFlow>`. Le SDK
+   guide la personne (document, selfie), contrôle les photos et les envoie.
+3. VerifNer répond par un verdict : `verified`, `review` ou `rejected`.
+4. Votre **serveur** lit ce verdict dans le webhook ou avec
+   `GET /v1/sessions/:id`, et décide de la suite pour le client.
+
+> **Ne décidez jamais depuis l'application.** Ce que l'application reçoit
+> sert à l'affichage : une application modifiée peut afficher n'importe quoi.
+> La décision est celle que lit votre serveur.
+
+## Avant de commencer
+
+| Il vous faut | Remarques |
+|---|---|
+| Un compte VerifNer et une **clé de test** (`vn_test_…`) | Console → Clés API. Une clé de test ne conserve aucune image et n'est jamais facturée |
+| Un serveur que vous contrôlez | Dans le langage de votre choix. Il détient la clé secrète et parle à l'API VerifNer |
+| Une application React Native 0.74 ou plus récente | React Native seul, ou Expo avec un **development build**. Expo Go ne peut pas charger la bibliothèque de caméra |
+| Un vrai téléphone pour les tests | Les simulateurs n'ont pas de caméra utilisable pour un document |
+
+## Étape 1 : votre serveur ouvre une session
+
+Ajoutez une route à votre serveur. Votre application l'appelle quand un
+client commence une vérification.
+
+```js
+// POST /kyc/session  → { sessionId, clientToken }
+app.post('/kyc/session', async (req, res) => {
+  const r = await fetch('https://api.verifner.com/v1/sessions', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${process.env.VERIFNER_API_KEY}`, // vn_test_… ou vn_live_…
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      reference: req.user.id, // votre identifiant pour ce client, renvoyé tel quel
+      // document_type: 'cni' | 'passport'  (facultatif : sinon la personne choisit)
+    }),
+  });
+  if (!r.ok) return res.status(502).json({ error: 'session impossible à ouvrir' });
+  const s = await r.json();
+  // Gardez s.id avec le client : c'est ce qui permet de retrouver le verdict.
+  await db.kyc.insert({ userId: req.user.id, sessionId: s.id, status: 'pending' });
+  res.json({ sessionId: s.id, clientToken: s.client_token });
+});
+```
+
+- Protégez cette route comme les autres routes de votre application (le
+  client est connecté).
+- Une session dure **15 minutes** et accepte **un seul** envoi réussi.
+  Ouvrez-en une nouvelle à chaque tentative ; ne conservez et ne réutilisez
+  jamais un `client_token`.
+- N'envoyez à l'application **que** l'`id` et le `client_token`. La clé
+  elle-même ne quitte jamais le serveur.
+
+## Étape 2 : installer le SDK
+
+```sh
+npm install @verifner/react-native \
+  react-native-vision-camera@^4.6 \
+  react-native-svg \
+  @react-native-community/image-editor \
+  react-native-safe-area-context
+cd ios && pod install
+```
+
+| Paquet | Rôle |
+|---|---|
+| `react-native-vision-camera` ^4.6 | La caméra. Toute autre bibliothèque de caméra se branche avec un [petit adaptateur](#une-autre-bibliothèque-de-caméra) |
+| `react-native-svg` ≥ 15 | Icônes et illustrations |
+| `@react-native-community/image-editor` ≥ 4.2 | Recadre la photo sur le cadre et la compresse à environ 300 Ko |
+| `react-native-safe-area-context` | Garde le parcours hors des barres d'état et de navigation. La plupart des applications l'ont déjà |
+
+Avec Expo : ajoutez les paquets, puis `npx expo prebuild`, et lancez un
+development build.
+
+## Étape 3 : autoriser la caméra
+
+**iOS**, dans `ios/<VotreApp>/Info.plist` :
+
+```xml
+<key>NSCameraUsageDescription</key>
+<string>Nous utilisons la caméra pour photographier votre pièce d'identité et prendre un selfie.</string>
+```
+
+**Android**, dans `android/app/src/main/AndroidManifest.xml` :
+
+```xml
+<uses-permission android:name="android.permission.CAMERA" />
+```
+
+Le SDK demande lui-même l'autorisation à la personne, à la première
+ouverture de la caméra. Recompilez l'application après ces changements.
+
+## Étape 4 : afficher le parcours
+
+Un seul écran : demandez une session à votre serveur, puis affichez
+`<VerifNerFlow>` avec elle. Voici un écran complet, à copier.
+
+```tsx
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Text } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { VerifNerFlow } from '@verifner/react-native';
+import { visionCamera } from '@verifner/react-native/vision-camera';
+
+type Session = { sessionId: string; clientToken: string };
+
+export function KycScreen({ navigation }) {
+  const insets = useSafeAreaInsets();
+  const [session, setSession] = useState<Session | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  // 1. Demandez une session à VOTRE serveur (étape 1).
+  useEffect(() => {
+    api
+      .post('/kyc/session')
+      .then((r) => setSession(r.data))
+      .catch(() => setFailed(true));
+  }, []);
+
+  if (failed) return <Text>Impossible de démarrer la vérification.</Text>;
+  if (!session) return <ActivityIndicator />;
+
+  // 2. Passez-la au parcours. Le SDK fait le reste.
+  return (
+    <VerifNerFlow
+      sessionId={session.sessionId}
+      clientToken={session.clientToken}
+      apiUrl="https://api.verifner.com"
+      camera={visionCamera}
+      lang="fr"
+      // Garde le contenu hors des barres d'état et de navigation.
+      style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}
+      // Les photos sont envoyées. Affichez un écran d'attente : le verdict est sur votre serveur.
+      onComplete={() => navigation.replace('KycPending')}
+      // La personne quitte (bouton fermer, retour Android sur le premier écran).
+      onExit={() => navigation.goBack()}
+      // Une erreur a été affichée à la personne : pour vos journaux.
+      onError={(e) => console.warn('kyc', e.code)}
+    />
+  );
+}
+```
+
+Trois points à ne pas manquer :
+
+- **`SafeAreaProvider`** doit envelopper votre application une fois, à la
+  racine (voir la
+  [mise en place de la bibliothèque](https://github.com/AppAndFlow/react-native-safe-area-context#usage)).
+  Sans la marge ci-dessus, le parcours passe sous les barres d'état et de
+  navigation d'Android. Le `SafeAreaView` de React Native ne fait rien sur
+  Android.
+- **Donnez tout l'écran au parcours.** Il remplit son parent (`flex: 1`) ; ne
+  le placez ni dans une vue défilante, ni sous votre propre en-tête.
+- **`onComplete` veut dire « photos reçues », pas « vérifié ».** Par défaut,
+  la personne voit « Vérification envoyée ». Amenez-la sur un écran d'attente
+  et laissez votre serveur annoncer le résultat à l'application.
+
+`example/App.tsx` est cet écran en entier, et `example/server.mjs` un serveur
+de démonstration pour l'étape 1
+(`VERIFNER_API_KEY=vn_test_… node example/server.mjs`).
+
+## Étape 5 : votre serveur lit la décision
+
+Le verdict arrive sur votre serveur, de deux façons possibles. Utilisez le
+webhook en production ; lire la session suffit pendant le développement.
+
+**A. Le webhook (recommandé).** Ajoutez un endpoint dans la console
+(Webhooks). À chaque verdict, VerifNer envoie un `POST` signé :
+
+```js
+app.post('/webhooks/verifner', express.raw({ type: 'application/json' }), async (req, res) => {
+  // Vérifiez d'abord l'en-tête VerifNer-Signature : voir le guide des webhooks ci-dessous.
+  const event = JSON.parse(req.body);
+  if (event.type === 'verification.completed') {
+    const v = event.data; // { id, verdict, final_verdict, score, document_type, ... }
+    await onVerdict(v.final_verdict ?? v.verdict, v);
+  }
+  res.sendStatus(200);
+});
+```
+
+Vérifiez la signature avant de faire confiance au contenu :
+[guide des webhooks](https://docs.verifner.com/guides/webhooks).
+
+**B. Lire la session.** Avec l'`id` de session gardé à l'étape 1 :
+
+```js
+const r = await fetch(`https://api.verifner.com/v1/sessions/${sessionId}`, {
+  headers: { Authorization: `Bearer ${process.env.VERIFNER_API_KEY}` },
+});
+const s = await r.json();
+// s.status : 'pending' | 'completed' | 'expired'
+// s.result : null tant que ce n'est pas terminé, puis { verdict, final_verdict, score, document_type }
+```
+
+**Que faire du verdict :**
+
+| `verdict` | Signification | Ce que vous faites |
+|---|---|---|
+| `verified` | Tous les contrôles sont passés (score de 0,90 ou plus) | Acceptez le client |
+| `review` | Un doute (score de 0,60 à 0,89) | Une personne de votre équipe l'examine dans la console (Sessions). Sa décision arrive dans `final_verdict`, par un second webhook |
+| `rejected` | Un contrôle a échoué (score sous 0,60) | Refusez, ou laissez le client réessayer avec une nouvelle session |
+
+Quand `final_verdict` est renseigné, il remplace `verdict`.
+
+## Étape 6 : tester sur un vrai téléphone
+
+Utilisez votre **clé de test**. Rien n'est conservé ni facturé.
+
+1. Démarrez votre serveur avec `VERIFNER_API_KEY=vn_test_…`.
+2. Lancez l'application sur un téléphone et ouvrez votre écran de
+   vérification. L'écran d'accueil affiche un badge « MODE TEST ».
+3. Suivez le parcours : document, selfie, envoi.
+4. Vérifiez que votre serveur a reçu le verdict (étape 5), et que la session
+   apparaît dans la console, page Sessions, en mode test.
+
+À contrôler avant de considérer l'intégration terminée :
+
+- [ ] Sur Android comme sur iOS, rien ne passe sous la barre d'état ni sous
+      la barre de navigation, et « Sécurisé par VerifNer » s'affiche sous le
+      bouton.
+- [ ] Après chaque photo du document, l'image de relecture montre le document
+      qui remplit le cadre.
+- [ ] Le selfie est accepté et le parcours arrive à « Vérification envoyée ».
+- [ ] Refuser l'accès à la caméra affiche un écran avec un bouton vers les
+      réglages du téléphone.
+- [ ] Couper le réseau pendant l'envoi propose de réessayer, et le nouvel
+      essai fonctionne.
+- [ ] Une session laissée ouverte 15 minutes affiche « Session expirée », et
+      une nouvelle session fonctionne.
+- [ ] Votre serveur décide à partir du webhook ou de la session, jamais de
+      `onComplete`.
+
+## Étape 7 : passer en production
+
+1. Dans la console, acceptez les conditions pour ouvrir le mode live
+   (propriétaire ou administrateur), et assurez-vous que le portefeuille
+   prépayé est approvisionné si votre formule le demande.
+2. Créez une **clé live** (`vn_live_…`) et mettez-la sur votre serveur à la
+   place de la clé de test. Rien ne change dans l'application.
+3. Faites pointer votre endpoint de webhook de production vers votre serveur
+   de production.
+4. Faites une vraie vérification de bout en bout avant d'ouvrir à vos
+   clients.
+
+En mode live, une vérification avec un portefeuille vide est refusée avant
+tout traitement (`insufficient_balance`) ; la personne voit « Service
+momentanément indisponible ».
+
+## Dépannage
+
+| Ce que vous voyez | Cause | Solution |
+|---|---|---|
+| Le parcours passe sous l'heure, ou son bouton sous la barre de navigation (Android) | Le parcours n'a pas reçu la zone sûre de l'écran | Passez les marges en `padding` (étape 4), avec `SafeAreaProvider` à la racine de l'application |
+| L'application plante ou affiche un écran rouge à l'ouverture de la caméra, dans Expo Go | Expo Go ne peut pas charger le code natif de la caméra | Utilisez un development build (`npx expo prebuild`, puis lancez-le) |
+| « Caméra inaccessible » dès l'ouverture | Autorisation absente de `Info.plist` ou du manifeste, ou application non recompilée | Étape 3, puis recompilez |
+| « Session expirée » dès le premier écran | La session a plus de 15 minutes, ou a déjà servi | Ouvrez une nouvelle session à chaque tentative (étape 1) ; n'en réutilisez jamais |
+| `session_invalid` dans `onError` | Mauvais `sessionId` ou `clientToken`, ou `apiUrl` pointe vers un autre environnement que la clé | Transmettez à l'application exactement ce que `POST /v1/sessions` a renvoyé, et utilisez la même API des deux côtés |
+| « Pas de connexion » alors que le téléphone est en ligne | L'application n'atteint pas `apiUrl` (adresse locale, `http://` simple bloqué par le système) | Utilisez `https://api.verifner.com`. Pour une API locale sur Android : `adb reverse`, et n'autorisez le trafic non chiffré qu'en debug |
+| Le verdict n'arrive jamais sur votre serveur | Pas d'endpoint de webhook pour ce mode, ou il répond par une erreur | Console → Webhooks : vérifiez l'endpoint et son journal d'envois. Les endpoints de test et de live sont distincts |
+| « Service momentanément indisponible » | Clé live et portefeuille vide (`insufficient_balance`) | Rechargez dans la console (Portefeuille) |
+
+Toujours bloqué ? La page Journaux de la console liste chaque appel fait par
+votre clé et vos sessions, avec son code d'erreur.
+
+## Propriétés
+
+| Propriété | Type | Défaut | Description |
+|---|---|---|---|
+| `sessionId` | string | obligatoire | L'`id` de la session |
+| `clientToken` | string | obligatoire | Le `client_token` de la session |
+| `apiUrl` | string | obligatoire | `https://api.verifner.com` |
+| `camera` | `CameraAdapter` | obligatoire | `visionCamera`, ou [le vôtre](#une-autre-bibliothèque-de-caméra) |
+| `lang` | `fr` ou `en` | `fr` | L'écran d'accueil a aussi un sélecteur |
+| `documentType` | `cni` ou `passport` | | Saute le choix du document |
+| `selfie` | boolean | `true` | Demander un selfie |
+| `theme` | `light`, `dark` ou `auto` | `auto` | `auto` suit le téléphone |
+| `fontFamily` | string | police système | Une police enregistrée dans votre application |
+| `branding` | object | celui de l'application | Couleur, logo, forme des boutons, thème, textes. Se règle normalement dans la console (Personnalisation) et arrive avec la session ; cette propriété le remplace. Formule Entreprise |
+| `autoCapture` | boolean | `false` | Les photos du document se prennent seules dès que l'image est nette et stable. Par défaut, la personne appuie sur un déclencheur qui s'allume quand la vue est bonne |
+| `precheck` | boolean | `true` | Sur « Vérifiez la photo », le modèle de vision de VerifNer dit quoi corriger (mauvais côté, document coupé, reflet…). Un conseil, jamais bloquant |
+| `nfc` | boolean | `false` | Après les photos du document, lit sa puce en NFC et l'envoie avec elles. Demande d'activer le lecteur natif ([docs/nfc.md](docs/nfc.md)) ; l'étape n'apparaît que si le téléphone peut lire une puce, et la personne peut la passer |
+| `showVerdict` | boolean | `false` | Affiche le verdict (vérifié, en revue, non confirmé), jamais ses raisons. Par défaut : « Vérification envoyée » |
+| `pickImage` | `() => Promise<ImageFile \| null>` | | Propose la galerie pour les photos du document (jamais pour le selfie) |
+| `onComplete` | `(result) => void` | | `{ id, verdict, score, document_type, latency_ms, created_at }` |
+| `onError` | `({ code, message }) => void` | | Une erreur affichée à la personne |
+| `onStep` | `(step) => void` | | `intro`, `document`, `prepare`, `front`, `back`, `chip`, `selfie`, `review`, `uploading`, `result`, `error` |
+| `onExit` | `() => void` | | Ajoute un bouton fermer sur le dernier écran et sur les erreurs, et gère le retour Android sur le premier écran |
+| `style` | ViewStyle | | Style de la vue racine |
+
+Le parcours remplit son parent (`flex: 1`) ; gardez-le hors des barres du
+système comme à l'[étape 4](#étape-4--afficher-le-parcours).
+
+### Galerie
+
+```tsx
+import { launchImageLibrary } from 'react-native-image-picker';
+
+<VerifNerFlow
+  {...}
+  pickImage={async () => {
+    const r = await launchImageLibrary({ mediaType: 'photo', selectionLimit: 1 });
+    const a = r.assets?.[0];
+    return a?.uri && a.width && a.height ? { uri: a.uri, width: a.width, height: a.height } : null;
+  }}
+/>
+```
+
+## Erreurs affichées dans l'application
+
+| `code` | Cause | Ce que voit la personne |
+|---|---|---|
+| `unreadable`, `not_an_image`, `extraction_failed` | Photo trop floue ou illisible (422) | Un bouton pour reprendre la photo. La session reste utilisable |
+| `session_expired`, `session_completed`, `session_invalid` | Session trop ancienne, déjà utilisée, ou jeton incorrect | Recommencer : ouvrez une nouvelle session |
+| `insufficient_balance` | Clé live, portefeuille prépayé vide (402) | Réessayer plus tard |
+| `network` | Pas de connexion après trois essais | Un bouton pour renvoyer (les mêmes photos) |
+| `camera_denied`, `camera_unavailable` | Pas d'autorisation ou pas de caméra | Réessayer, et un bouton vers les réglages du téléphone |
+| `capture_failed`, `file_unreadable` | La photo n'a pas pu être prise, ou le fichier choisi n'a pas pu être lu | Réessayer |
+
+## Utilisation sans interface
+
+Le client de l'API fonctionne sans l'interface :
+
+```ts
+import { createClient } from '@verifner/react-native';
+
+const vn = createClient({ apiUrl, sessionId, clientToken });
+const session = await vn.session();                        // mode, statut, personnalisation, entraînement
+const issue = await vn.precheck(frontUri, 'cni', 'front'); // 'ok', un problème, ou null
+const out = await vn.verify({ front, back, selfie }, { onProgress: (f) => {} });
+if (out.ok) out.result.verdict; else out.error.code;
+```
+
+`verify` réessaie sur les réponses 5xx et les connexions coupées (1 s, 2 s ;
+trois essais en tout) et ne réessaie jamais sur une 4xx.
+`prepareUpload(image, { stage, guide })` recadre, redimensionne et compresse
+une photo comme le fait le parcours.
+
+## Une autre bibliothèque de caméra
+
+`camera` accepte tout objet de cette forme (`CameraAdapter`) :
+
+```ts
+interface CameraAdapter {
+  requestPermission(): Promise<boolean>;
+  // composant forwardRef ; remplit `style` avec l'aperçu en mode « cover »
+  View: ComponentType<{ facing: 'back' | 'front'; active: boolean; style; onReady?(); onError?(code) } & RefAttributes<CameraHandle>>;
+}
+interface CameraHandle {
+  takePhoto(): Promise<{ uri; width; height }>;    // dimensions telles qu'affichées (EXIF appliqué)
+  takeSnapshot?(): Promise<{ uri; width; height }>; // image basse résolution de l'aperçu ; active le contrôle de qualité en direct
+}
+```
+
+`src/adapters/vision-camera.tsx` sert de référence (environ 60 lignes). Sans
+`takeSnapshot`, le déclencheur est simplement toujours disponible.
+
+## Lecture de la puce NFC (facultatif)
+
+Les passeports et les cartes d'identité à puce contiennent une copie de leurs
+données, signée par l'État émetteur. Une fois le lecteur NFC activé, ajoutez
+une propriété :
+
+```tsx
+<VerifNerFlow {...} nfc />
+```
+
+Après les photos du document, le parcours demande alors à la personne de
+poser le téléphone sur le document, lit la puce et l'envoie avec les photos ;
+l'API vérifie la signature de l'État. L'étape n'apparaît que sur un téléphone
+capable de lire une puce, jamais pour la CNI papier, et la personne peut la
+passer.
+
+Le lecteur est le seul code natif du paquet, et il est **désactivé par
+défaut** : il n'est compilé que si l'application le demande. Son activation
+(une ligne par plateforme, plus la capacité NFC sur iOS), l'utilisation sans
+interface et l'état d'avancement sont décrits dans
+[docs/nfc.md](docs/nfc.md) (en anglais).
+
+## Ce que le SDK fait pour vous
+
+- **Contrôle de qualité en direct**, plusieurs fois par seconde : la zone
+  sous le cadre est notée pour la netteté (variance du laplacien), les
+  reflets et l'obscurité, avec les mêmes seuils que le SDK web et que l'API.
+  Le déclencheur s'allume en vert quand la vue est propre et stable ; il
+  fonctionne de toute façon après 8 s, pour qu'aucun téléphone ne soit
+  bloqué.
+- **Contrôle de la photo** sur l'écran de relecture : le modèle de vision de
+  VerifNer dit ce qui ne va pas (« C'est le verso : photographiez le
+  recto »). Environ 2 s, jamais bloquant, ni conservé ni facturé.
+- **Recadrage** sur le cadre avec une petite marge, **redimensionnement** à
+  1600 px sur le grand côté, **JPEG** de 0,85 à 0,6 par paliers jusqu'à
+  environ 300 Ko.
+- **Nouveaux essais** sur les mauvais réseaux, avec la progression pendant
+  l'envoi.
+- **Le retour Android** remonte dans les écrans.
+
+## Ce que l'alpha ne fait pas encore
+
+Par rapport à `@verifner/web` 0.5 :
+
+- **Pas de détection du visage sur le selfie** (les indications
+  « Rapprochez-vous », « Une seule personne » du web). Le selfie n'est
+  contrôlé que pour la lumière et la netteté ; l'API compare toujours les
+  visages.
+- **Pas de police Satoshi par défaut** : la police du système, ou
+  `fontFamily`.
+- **Pas de mode aperçu pour la console** (`preview`).
+- **Le contrôle de qualité utilise des captures de l'aperçu**
+  (`takeSnapshot`), ce qui consomme plus de batterie que les frame
+  processors et écrit des fichiers temporaires que le système efface. Une
+  version avec frame processors est prévue.
+- **Pas encore validé sur un large éventail d'appareils** : le recadrage du
+  document sur le cadre dépend de l'orientation que chaque caméra annonce ;
+  signalez-nous un appareil où la photo recadrée est décalée.
+- Seule `react-native-vision-camera` 4 a un adaptateur fourni (la 5 a une
+  autre API) ; Expo Camera peut être branchée avec l'interface d'adaptateur
+  ci-dessus.
+
+## Contribuer
+
+Voir [CONTRIBUTING.md](./CONTRIBUTING.md) pour la façon de travailler sur le
+projet et [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md) (en anglais). Signalez
+les problèmes de sécurité en privé, comme l'indique
+[SECURITY.md](./SECURITY.md). Ne mettez jamais une clé, un jeton client, un
+identifiant ou un vrai document d'identité dans une issue ou une pull
+request.
+
+```sh
+npm install
+npm run typecheck
+npm run lint
+npm test            # Jest : qualité, géométrie du recadrage, parcours, client, pixels, thème
+npm run build       # lib/module + lib/typescript (react-native-builder-bob)
+```
+
+Les préversions sont publiées sous l'étiquette `next` :
+`npm install @verifner/react-native@next`.
+
+## Licence
+
+MIT.

@@ -1,5 +1,7 @@
 # @verifner/react-native
 
+**English** · [Français](./README.fr.md)
+
 > **Alpha** (`0.1.0-alpha.0`). The API may change before 0.1.0; see
 > [What the alpha does not do yet](#what-the-alpha-does-not-do-yet).
 
@@ -322,7 +324,7 @@ sessions made, with its error code.
 | `pickImage` | `() => Promise<ImageFile \| null>` | | Offer the gallery for document photos (never the selfie) |
 | `onComplete` | `(result) => void` | | `{ id, verdict, score, document_type, latency_ms, created_at }` |
 | `onError` | `({ code, message }) => void` | | An error shown to the person |
-| `onStep` | `(step) => void` | | `intro`, `document`, `prepare`, `front`, `back`, `selfie`, `review`, `uploading`, `result`, `error` |
+| `onStep` | `(step) => void` | | `intro`, `document`, `prepare`, `front`, `back`, `chip`, `selfie`, `review`, `uploading`, `result`, `error` |
 | `onExit` | `() => void` | | Adds a close button on the last screen and on errors, and handles Android's back on the first screen |
 | `style` | ViewStyle | | Style of the root view |
 
