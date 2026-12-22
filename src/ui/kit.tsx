@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { t, type Key, type Lang } from '../i18n';
 import type { Palette } from '../core/theme';
+import type { Discard } from '../files';
 import { I, MARK } from './icons';
 import { Svg } from './Svg';
 
@@ -28,6 +29,8 @@ export interface Ctx {
   showProgress: boolean;
   /** An Entreprise branding applies: the progress fill takes its colour. */
   branded: boolean;
+  /** Deletes a file the flow wrote (a no-op without the app's `removeFile`). */
+  discard: Discard;
 }
 
 export const FlowContext = createContext<Ctx | null>(null);

@@ -70,7 +70,7 @@ export function CameraScreen({
   onCaptured,
   onError,
 }: Props) {
-  const { palette, T } = useFlow();
+  const { palette, T, discard } = useFlow();
   const guide = guideFor(kind, doc);
   const { title, instruction } = texts(kind, doc);
   const ref = useRef<CameraHandle>(null);
@@ -117,13 +117,14 @@ export function CameraScreen({
       // Documents are cropped to the guide; the selfie keeps the whole frame.
       const out = await prepareUpload(
         photo,
-        kind !== 'selfie' && st ? { stage: st, guide } : undefined
+        kind !== 'selfie' && st ? { stage: st, guide } : undefined,
+        { discard, ownSource: true }
       );
       if (alive.current) cb.current.onCaptured(out);
     } catch {
       if (alive.current) cb.current.onError('capture_failed');
     }
-  }, [kind, guide]);
+  }, [kind, guide, discard]);
 
   // The shutter works after a while whatever the checks say.
   useEffect(() => {
@@ -155,7 +156,7 @@ export function CameraScreen({
           let q = null;
           try {
             const shot = await handle.takeSnapshot!();
-            q = await probeQuality(shot, st, guide);
+            q = await probeQuality(shot, st, guide, discard);
           } catch {
             q = null;
           }
@@ -199,7 +200,7 @@ export function CameraScreen({
     return () => {
       stop = true;
     };
-  }, [ready, kind, guide, autoCapture, snap, instruction]);
+  }, [ready, kind, guide, autoCapture, snap, instruction, discard]);
 
   const enabled = ready && !busy && (lit || unlocked);
   const cut = stage ? guideRect(stage, guide) : null;

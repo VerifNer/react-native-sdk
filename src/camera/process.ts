@@ -13,6 +13,7 @@ import {
 } from '../core/guides';
 import { base64ToBytes, jpegToGray } from '../core/pixels';
 import { assess, type FrameQuality } from '../core/quality';
+import type { Discard } from '../files';
 
 /** Long edge of an upload: what the API normalises to, so nothing the model uses is lost. */
 export const MAX_EDGE = 1600;
@@ -32,28 +33,37 @@ const whole = (img: Size): Rect => ({
 /**
  * The upload for a capture: the region under the guide when `stage` and
  * `guide` are given (documents shot with the camera), else the whole image
- * (the selfie, a photo from the gallery).
+ * (the selfie, a photo from the gallery). The tries that came out too heavy
+ * are discarded, and so is `img` when `ownSource` says the flow made it (a
+ * camera shot, never a picture from the person's gallery).
  */
 export async function prepareUpload(
   img: ImageFile,
-  crop?: { stage: Size; guide: Guide }
+  crop?: { stage: Size; guide: Guide },
+  files: { discard?: Discard; ownSource?: boolean } = {}
 ): Promise<ImageFile> {
-  const region = crop ? cropRegion(crop.stage, img, crop.guide) : whole(img);
-  const displaySize = fitWithin(region, MAX_EDGE);
-  let out: ImageFile | null = null;
-  for (const quality of QUALITY_STEPS) {
-    const r = await ImageEditor.cropImage(img.uri, {
-      offset: { x: region.x, y: region.y },
-      size: { width: region.width, height: region.height },
-      displaySize,
-      resizeMode: 'stretch',
-      quality,
-      format: 'jpeg',
-    });
-    out = { uri: r.uri, width: r.width, height: r.height };
-    if (r.size <= TARGET_BYTES) break;
+  const discard = files.discard ?? (() => {});
+  try {
+    const region = crop ? cropRegion(crop.stage, img, crop.guide) : whole(img);
+    const displaySize = fitWithin(region, MAX_EDGE);
+    let out: ImageFile | null = null;
+    for (const quality of QUALITY_STEPS) {
+      const r = await ImageEditor.cropImage(img.uri, {
+        offset: { x: region.x, y: region.y },
+        size: { width: region.width, height: region.height },
+        displaySize,
+        resizeMode: 'stretch',
+        quality,
+        format: 'jpeg',
+      });
+      if (out) discard(out.uri);
+      out = { uri: r.uri, width: r.width, height: r.height };
+      if (r.size <= TARGET_BYTES) break;
+    }
+    return out!;
+  } finally {
+    if (files.ownSource) discard(img.uri);
   }
-  return out!;
 }
 
 /**
@@ -64,7 +74,8 @@ export async function prepareUpload(
 export async function probeQuality(
   frame: ImageFile,
   stage: Size,
-  guide: Guide
+  guide: Guide,
+  discard: Discard = () => {}
 ): Promise<FrameQuality | null> {
   try {
     const region = cropRegion(stage, frame, guide, 0);
@@ -81,10 +92,14 @@ export async function probeQuality(
       format: 'jpeg',
       includeBase64: true,
     });
+    discard(r.uri);
     if (!r.base64) return null;
     const g = jpegToGray(base64ToBytes(r.base64));
     return assess(g.gray, g.width, g.height);
   } catch {
     return null;
+  } finally {
+    // The snapshot is only ever read here.
+    discard(frame.uri);
   }
 }

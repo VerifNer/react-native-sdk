@@ -335,6 +335,7 @@ votre clé et vos sessions, avec son code d'erreur.
 | `nfc` | boolean | `false` | Après les photos du document, lit sa puce en NFC et l'envoie avec elles. Demande d'activer le lecteur natif ([docs/nfc.md](docs/nfc.md)) ; l'étape n'apparaît que si le téléphone peut lire une puce, et la personne peut la passer |
 | `showVerdict` | boolean | `false` | Affiche le verdict (vérifié, en revue, non confirmé), jamais ses raisons. Par défaut : « Vérification envoyée » |
 | `pickImage` | `() => Promise<ImageFile \| null>` | | Propose la galerie pour les photos du document (jamais pour le selfie) |
+| `removeFile` | `(uri: string) => unknown` | | Supprime un fichier local. Vivement recommandé : le parcours écrit des photos du document et du visage dans le cache de l'application (prises de vue, images du contrôle de qualité, envois) et supprime chacune dès qu'il n'en a plus besoin. Une ligne avec votre bibliothèque de fichiers, par exemple `(uri) => RNFS.unlink(uri.replace('file://', ''))` ou, avec `expo-file-system`, `(uri) => new File(uri).delete()` |
 | `onComplete` | `(result) => void` | | `{ id, verdict, score, document_type, latency_ms, created_at }` |
 | `onError` | `({ code, message }) => void` | | Une erreur affichée à la personne |
 | `onStep` | `(step) => void` | | `intro`, `document`, `prepare`, `front`, `back`, `chip`, `selfie`, `review`, `uploading`, `result`, `error` |

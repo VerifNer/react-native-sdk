@@ -49,6 +49,7 @@ import {
   type Step,
 } from '../core/flow';
 import { failureFor, precheckMessage, type Failure } from '../core/outcome';
+import { discarder, Scratch, type RemoveFile } from '../files';
 import { palette as makePalette } from '../core/theme';
 import { t, type Key, type Lang } from '../i18n';
 import { nfcAvailability, type ChipData } from '../nfc/reader';
@@ -113,6 +114,15 @@ export interface VerifNerFlowProps {
    * with react-native-image-picker. Resolve null when the person cancels.
    */
   pickImage?: () => Promise<ImageFile | null>;
+  /**
+   * Deletes a local file. The flow writes photos of the document and the face
+   * to the app's cache (camera shots, the quality gate's snapshots, the
+   * uploads) and, with this, deletes each one as soon as it is done with it:
+   * strongly recommended. One line with your file library, e.g.
+   * `(uri) => RNFS.unlink(uri.replace('file://', ''))`. Never called on a
+   * picture from `pickImage`, only on the copies the flow made of it.
+   */
+  removeFile?: RemoveFile;
   onComplete?: (result: VerificationResult) => void;
   onError?: (error: { code: string; message: string }) => void;
   /** Fires on each step change, for analytics. */
@@ -166,6 +176,18 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   const history = useRef<PageScreen[]>([]);
   const shots = useRef<Partial<Record<Kind, ImageFile>>>({});
+  const discard = useMemo(
+    () => discarder(props.removeFile),
+    [props.removeFile]
+  );
+  /** The photos waiting to be sent, deleted once sent or abandoned. */
+  const scratch = useMemo(() => new Scratch(discard), [discard]);
+  useEffect(() => () => scratch.clear(), [scratch]);
+  /** Forget the photos taken so far, and their files. */
+  const dropShots = useCallback(() => {
+    for (const f of Object.values(shots.current)) scratch.drop(f?.uri);
+    shots.current = {};
+  }, [scratch]);
   const chip = useRef<ChipData | null>(null);
   // The chip step shows only when the phone can read one right now.
   const [chipReady, setChipReady] = useState(false);
@@ -305,22 +327,24 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
       if (!picked || !alive.current) return;
       setOverlay({ name: 'processing' });
       try {
-        const image = await prepareUpload(picked);
+        const image = await prepareUpload(picked, undefined, { discard });
+        scratch.keep(image.uri);
         if (alive.current) setOverlay({ name: 'review', kind, image });
+        else scratch.drop(image.uri);
       } catch {
         if (alive.current) fail(failureFor('file_unreadable'));
       }
     },
-    [pickImage, fail]
+    [pickImage, fail, discard, scratch]
   );
 
   // ── Sending ───────────────────────────────────────────────────────────
   const [progress, setProgress] = useState(0);
-  const [retrying, setRetrying] = useState(false);
+  const [retrying, setRetrying] = useState<'busy' | 'network' | null>(null);
   const send = useCallback(async () => {
     history.current = [];
     setProgress(0);
-    setRetrying(false);
+    setRetrying(null);
     setOverlay({ name: 'sending' });
     const { front, back, selfie: face } = shots.current;
     if (!front) return fail(failureFor('unreadable'));
@@ -331,31 +355,37 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
           onProgress: (f) => {
             if (!alive.current) return;
             setProgress(f);
-            if (f >= 1) setRetrying(false);
+            if (f >= 1) setRetrying(null);
           },
-          onRetry: () => alive.current && setRetrying(true),
+          onRetry: (_, reason) => alive.current && setRetrying(reason),
         }
       );
       if (!alive.current) return;
       if (out.ok) {
+        dropShots();
         setOverlay({ name: 'result', result: out.result });
         cb.current.onComplete?.(out.result);
         return;
       }
-      fail(failureFor(out.error.code));
+      const f = failureFor(out.error.code);
+      // Photos that can no longer be sent go now; a retake replaces them anyway.
+      if (f.retry !== 'send') dropShots();
+      fail(f);
     } catch {
       if (alive.current) fail(failureFor('network'));
     }
-  }, [client, fail]);
+  }, [client, fail, dropShots]);
 
   const confirm = useCallback(
     (kind: Kind, image: ImageFile) => {
+      const old = shots.current[kind];
+      if (old && old.uri !== image.uri) scratch.drop(old.uri);
       shots.current[kind] = image;
       const n = nextAfter(kind, doc, selfie, chipReady);
       if (n === 'send') void send();
       else show(n);
     },
-    [doc, selfie, chipReady, send, show]
+    [doc, selfie, chipReady, send, show, scratch]
   );
 
   /** The chip step is over, with a chip or without. */
@@ -372,7 +402,7 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
     (f: Failure) => {
       switch (f.retry) {
         case 'retake':
-          shots.current = {};
+          dropShots();
           chip.current = null;
           history.current = [];
           return show('prepare', false);
@@ -387,7 +417,7 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
           return void preflight();
       }
     },
-    [openCamera, preflight, send, show]
+    [openCamera, preflight, send, show, dropShots]
   );
 
   // ── Android back ──────────────────────────────────────────────────────
@@ -395,6 +425,7 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (overlay) {
         if (overlay.name === 'camera' || overlay.name === 'review') {
+          if (overlay.name === 'review') scratch.drop(overlay.image.uri);
           setOverlay(null);
           return true;
         }
@@ -411,7 +442,7 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
       return false;
     });
     return () => sub.remove();
-  }, [overlay, goBack]);
+  }, [overlay, goBack, scratch]);
 
   // ── Render ────────────────────────────────────────────────────────────
   const ctx = useMemo(
@@ -422,8 +453,9 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
       showSecured: brand?.show_secured !== false,
       showProgress: brand?.show_progress !== false,
       branded: !!brand,
+      discard,
     }),
-    [pal, lang, props.fontFamily, brand]
+    [pal, lang, props.fontFamily, brand, discard]
   );
   const back = history.current.length > 0 ? () => void goBack() : undefined;
   const closeButton = props.onExit ? (
@@ -444,9 +476,10 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
             : undefined
         }
         onBack={() => setOverlay(null)}
-        onCaptured={(image) =>
-          setOverlay({ name: 'review', kind: overlay.kind, image })
-        }
+        onCaptured={(image) => {
+          scratch.keep(image.uri);
+          setOverlay({ name: 'review', kind: overlay.kind, image });
+        }}
         onError={(code) => fail(failureFor(code))}
       />
     );
@@ -462,7 +495,10 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
             ? (side) => client.precheck(overlay.image, doc, side)
             : null
         }
-        onRetake={() => void openCamera(overlay.kind)}
+        onRetake={() => {
+          scratch.drop(overlay.image.uri);
+          void openCamera(overlay.kind);
+        }}
         onConfirm={() => confirm(overlay.kind, overlay.image)}
       />
     );
@@ -1089,7 +1125,7 @@ function Sending({
   retrying,
 }: {
   progress: number;
-  retrying: boolean;
+  retrying: 'busy' | 'network' | null;
 }) {
   const { palette, T } = useFlow();
   const sent = progress >= 1;
@@ -1153,7 +1189,7 @@ function Sending({
         {row('analyse', sent ? 'now' : 'todo')}
       </View>
       {retrying ? (
-        <Txt style={[w.note, { color: palette.warn }]}>{T('network')}</Txt>
+        <Txt style={[w.note, { color: palette.warn }]}>{T(retrying)}</Txt>
       ) : null}
     </Page>
   );

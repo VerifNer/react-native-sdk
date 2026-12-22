@@ -253,6 +253,21 @@ test('verify() retries 5xx and dropped connections, then succeeds', async () => 
   assert.deepEqual(fields(x.sent[0]!.form), ['front']);
 });
 
+test('verify() waits out a busy service (503) and says so', async () => {
+  const x = fakeXhr([
+    { status: 503, body: { error: { code: 'service_busy', message: 'busy' } } },
+    { status: 503, body: { error: { code: 'service_busy', message: 'busy' } } },
+    { status: 201, body: result },
+  ]);
+  const retries: string[] = [];
+  const out = await createClient({ ...base, xhr: x.factory }).verify(
+    { front: 'file:///f.jpg' },
+    { busyWaitMs: 1, onRetry: (n, why) => retries.push(`${n}:${why}`) }
+  );
+  assert.equal(out.ok, true);
+  assert.deepEqual(retries, ['1:busy', '2:busy']);
+});
+
 test('verify() never retries a 4xx: the person must act', async () => {
   const x = fakeXhr([
     {
@@ -281,7 +296,7 @@ test('verify() reports the last 5xx, or NetworkError when nothing got through', 
   ]);
   const out = await createClient({ ...base, xhr: fivexx.factory }).verify(
     { front: 'file:///f.jpg' },
-    { retryDelayMs: 1, attempts: 2 }
+    { retryDelayMs: 1, attempts: 2, busyAttempts: 2, busyWaitMs: 1 }
   );
   assert.deepEqual(out, {
     ok: false,

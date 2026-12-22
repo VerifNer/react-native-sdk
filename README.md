@@ -322,6 +322,7 @@ sessions made, with its error code.
 | `nfc` | boolean | `false` | After the document photos, read the document's chip over NFC and send it with them. Needs the native reader turned on ([docs/nfc.md](docs/nfc.md)); the step only shows when the phone can read a chip, and the person can skip it |
 | `showVerdict` | boolean | `false` | Show the verdict (verified, in review, not confirmed), never its reasons. By default: "Vérification envoyée" |
 | `pickImage` | `() => Promise<ImageFile \| null>` | | Offer the gallery for document photos (never the selfie) |
+| `removeFile` | `(uri: string) => unknown` | | Deletes a local file. Strongly recommended: the flow writes photos of the document and the face to the app's cache (camera shots, the quality gate's snapshots, the uploads) and deletes each one as soon as it is done with it. One line with your file library, e.g. `(uri) => RNFS.unlink(uri.replace('file://', ''))` or, with `expo-file-system`, `(uri) => new File(uri).delete()` |
 | `onComplete` | `(result) => void` | | `{ id, verdict, score, document_type, latency_ms, created_at }` |
 | `onError` | `({ code, message }) => void` | | An error shown to the person |
 | `onStep` | `(step) => void` | | `intro`, `document`, `prepare`, `front`, `back`, `chip`, `selfie`, `review`, `uploading`, `result`, `error` |

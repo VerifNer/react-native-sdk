@@ -75,8 +75,8 @@ const S = {
     'You will photograph the page with your photo.',
   ],
   prepHelpOld: [
-    'Ouvrez la carte à plat : toute la page, photo et empreinte comprises, doit être visible.',
-    'Open the card flat: the whole page, photo and fingerprint included, must be visible.',
+    'Tenez la carte ouverte : toute la page, photo et empreinte comprises, doit être visible.',
+    'Hold the card open: the whole page, photo and fingerprint included, must be visible.',
   ],
   shootOld: ['Photographier la carte', 'Photograph the card'],
   tipLight: ['Un endroit bien éclairé', 'A well-lit place'],
@@ -170,33 +170,34 @@ const S = {
   confirm: ['Valider', 'Confirm'],
   pcChecking: ['Vérification de la photo…', 'Checking the photo…'],
   pcOk: ['Photo lisible', 'The photo is readable'],
+  // Advice, never a verdict: the model can be wrong, so the copy says "seems".
   pcNotDocument: [
-    'Nous ne voyons pas de pièce d’identité sur la photo',
-    'We cannot see an identity document in the photo',
+    'Nous ne distinguons pas bien la pièce d’identité : vérifiez la photo',
+    'We cannot make out the identity document: check the photo',
   ],
   pcWrongFront: [
-    'C’est le verso : photographiez le recto, avec votre photo',
-    'This is the back: photograph the front, with your photo',
+    'On dirait le verso : le recto est le côté avec votre photo',
+    'This looks like the back: the front is the side with your photo',
   ],
   pcWrongBack: [
-    'C’est le recto : retournez la carte',
-    'This is the front: turn the card over',
+    'On dirait le recto : le verso est le côté avec les lignes de caractères',
+    'This looks like the front: the back is the side with the lines of characters',
   ],
   pcCutOff: [
-    'Une partie du document est coupée : reculez un peu',
-    'Part of the document is cut off: step back a little',
+    'Le document semble coupé : vérifiez que les quatre coins sont sur la photo',
+    'The document looks cut off: check that all four corners are in the photo',
   ],
   pcObstructed: [
-    'Un doigt ou un objet cache le document',
-    'A finger or an object covers the document',
+    'Quelque chose semble cacher une partie du document : vérifiez vos doigts',
+    'Something seems to cover part of the document: check your fingers',
   ],
   pcGlare: [
-    'Un reflet cache le texte : inclinez un peu la pièce',
-    'Glare hides the text: tilt the document a little',
+    'Un reflet semble gêner la lecture : inclinez un peu la pièce',
+    'Glare seems to hamper reading: tilt the document a little',
   ],
   pcIllegible: [
-    'Le texte est difficile à lire : reprenez la photo plus près',
-    'The text is hard to read: take the photo closer',
+    'Le texte semble difficile à lire : si c’est le cas, reprenez plus près',
+    'The text looks hard to read: if so, retake closer',
   ],
 
   // Back of the card
@@ -233,6 +234,11 @@ const S = {
   network: [
     'Connexion perdue, nouvelle tentative…',
     'Connection lost, retrying…',
+  ],
+  // The API answers 503: the service is busy, the upload waits and tries again.
+  busy: [
+    'Beaucoup de demandes en ce moment, merci de patienter…',
+    'Many requests right now, please wait…',
   ],
 
   // Result
@@ -288,8 +294,13 @@ const S = {
     'Service temporarily unavailable',
   ],
   errUnavailable: [
-    'La vérification ne peut pas aboutir pour le moment. Réessayez plus tard.',
-    'The verification cannot go through right now. Try again later.',
+    'La vérification ne peut pas aboutir pour le moment. Réessayez plus tard ou contactez l’organisation qui vous l’a demandée.',
+    'The verification cannot go through right now. Try again later or contact the organisation that asked you for it.',
+  ],
+  // Still busy after about 30 s of waiting: the session is open, the photos are kept.
+  errBusy: [
+    'Le service est très sollicité. Patientez une minute puis réessayez : vos photos sont conservées.',
+    'The service is very busy. Wait a minute, then try again: your photos are kept.',
   ],
   // The chip step (NFC), after the document photos
   chipTitle: ['Lisez la puce du document', 'Read the document’s chip'],
