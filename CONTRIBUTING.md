@@ -103,7 +103,9 @@ A pushed `v*` tag is the release. To publish a version:
 that release notes exist, creates the GitHub Release (pre-releases such as
 `0.1.0-alpha.0` never take the Latest badge), and publishes to npm through
 trusted publishing once it is enabled: pre-releases under the `next`
-dist-tag, the highest stable version under `latest`.
+dist-tag, the highest stable version under `latest`. Until a stable version
+exists, the newest pre-release also takes `latest`, so a plain install never
+stays on an older alpha.
 
 ### Scripts
 

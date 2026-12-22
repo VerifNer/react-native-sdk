@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-alpha.1
 
 - The issuing country, as in `@verifner/web`: the document screen shows the
   country with its round flag and « Changer » opens a list (search in French
