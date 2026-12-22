@@ -11,6 +11,8 @@ import {
   StyleSheet,
   Text,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
@@ -304,6 +306,8 @@ export interface PageProps {
   foot?: ReactNode;
   /** Keep the content vertically centred (sending, result, errors). */
   middle?: boolean;
+  /** The content was scrolled (the country list fetches the flags on screen). */
+  onScroll?: ((e: NativeSyntheticEvent<NativeScrollEvent>) => void) | undefined;
 }
 
 export function Page({
@@ -317,6 +321,7 @@ export function Page({
   children,
   foot,
   middle,
+  onScroll,
 }: PageProps) {
   const { palette, T } = useFlow();
   return (
@@ -338,6 +343,8 @@ export function Page({
         style={{ flex: 1 }}
         contentContainerStyle={[s.main, center && s.center, middle && s.middle]}
         keyboardShouldPersistTaps="handled"
+        onScroll={onScroll}
+        scrollEventThrottle={onScroll ? 100 : undefined}
       >
         {title ? (
           <Txt

@@ -65,6 +65,16 @@ export {
   type LivenessBurst,
 } from './core/liveness';
 export type { RemoveFile } from './files';
+export {
+  COUNTRY_CODES,
+  allowedCountries,
+  cardOf,
+  countryName,
+  countryOf,
+  searchCountries,
+  type Country,
+} from './core/countries';
+export { DEFAULT_FLAGS_URL } from './ui/Country';
 export { checkMrzKey, mrzKeyFromMrz, type MrzKey } from './nfc/mrzKey';
 export {
   nfcAvailability,

@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- The issuing country, as in `@verifner/web`: the document screen shows the
+  country with its round flag and « Changer » opens a list (search in French
+  or English or by code, the countries nearby first, then all by name). A
+  passport is offered for every country, an identity card where VerifNer
+  reads it, with its own name (AES card, ECOWAS card, Ghana Card), and the
+  paper card only for Niger; elsewhere « Pour ce pays, nous acceptons le
+  passeport ». Options `country`, `countries` (one country hides the
+  picker) and `flags`. Hermes has no `Intl.DisplayNames`, so the names ship
+  in a table generated from ICU (`scripts/country-names.mjs`); flags come
+  from cdn.verifner.com, only for the rows on screen.
+- « Tenu ouvert : vos doigts au bord… » for a passport or the paper card,
+  held in the hand rather than laid flat.
 - Face checks on the selfie, as in `@verifner/web`: the web SDK's pico.js
   port (`core/face.ts`) scans what the person sees at 180 px and asks for one
   face, near enough and centred in the oval (« Rapprochez-vous un peu »…).

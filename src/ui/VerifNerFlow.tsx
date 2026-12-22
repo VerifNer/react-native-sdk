@@ -48,6 +48,14 @@ import {
   type ScreenKey,
   type Step,
 } from '../core/flow';
+import {
+  allowedCountries,
+  cardOf,
+  countryName,
+  countryOf,
+  hasPaperCard,
+  type CardKind,
+} from '../core/countries';
 import { DEFAULT_FACE_MODEL_URL } from '../core/face';
 import type { LivenessBurst } from '../core/liveness';
 import { failureFor, precheckMessage, type Failure } from '../core/outcome';
@@ -56,11 +64,11 @@ import { palette as makePalette } from '../core/theme';
 import { t, type Key, type Lang } from '../i18n';
 import { nfcAvailability, type ChipData } from '../nfc/reader';
 import { CameraScreen } from './CameraScreen';
+import { CountryPicker, DEFAULT_FLAGS_URL, Flag } from './Country';
 import { ChipStep } from './ChipStep';
 import {
   FLIP_ILLUSTRATION,
   I,
-  NIGER_FLAG,
   SELFIE_ILLUSTRATION,
   documentIllustration,
 } from './icons';
@@ -118,6 +126,19 @@ export interface VerifNerFlowProps {
    */
   faceModel?: string | false;
   /**
+   * The issuing country picked at first, alpha-3 (`'SEN'`) or alpha-2.
+   * Default Niger when offered, else the first of `countries`.
+   */
+  country?: string;
+  /**
+   * The countries the person may choose from, alpha-3 or alpha-2. Default
+   * every country. A passport is offered for each; an identity card only
+   * where VerifNer reads it. With one country the picker is not shown.
+   */
+  countries?: string[];
+  /** Base URL of the round flags (`<url>/sn.svg`), or false for the country code instead. */
+  flags?: string | false;
+  /**
    * After the document photos, read the document's chip over NFC and send it
    * with them. Only when the app was built with the NFC reader (docs/nfc.md)
    * and the phone has NFC turned on; otherwise the step does not show. The
@@ -150,7 +171,13 @@ export interface VerifNerFlowProps {
 }
 
 type PageScreen =
-  'welcome' | 'document' | 'prepare' | 'flip' | 'chip' | 'selfiePrep';
+  | 'welcome'
+  | 'document'
+  | 'country'
+  | 'prepare'
+  | 'flip'
+  | 'chip'
+  | 'selfiePrep';
 type Overlay =
   | { name: 'camera'; kind: Kind }
   | { name: 'review'; kind: Kind; image: ImageFile }
@@ -173,6 +200,7 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
     precheck = true,
     liveness = true,
     faceModel = DEFAULT_FACE_MODEL_URL,
+    flags = DEFAULT_FLAGS_URL,
     nfc = false,
     pickImage,
   } = props;
@@ -186,7 +214,39 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
   const [brand, setBrand] = useState<Branding | null>(props.branding ?? null);
   const [mode, setMode] = useState<'live' | 'test' | null>(null);
   const [training, setTraining] = useState(false);
-  const [doc, setDoc] = useState<Doc>(documentType ?? 'cni');
+  const countries = useMemo(
+    () => allowedCountries(props.countries, documentType === 'cni'),
+    // A new array from the parent on every render must not reset the choice.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [(props.countries ?? []).join(','), documentType]
+  );
+  /** The issuing country, alpha-3: it decides which documents are offered. */
+  const [country, setCountry] = useState<string>(() => {
+    const asked = countryOf(props.country)?.code;
+    return asked && countries.includes(asked)
+      ? asked
+      : countries.includes('NER')
+        ? 'NER'
+        : countries[0]!;
+  });
+  /** What the picker offers for a country, in the order shown. */
+  const docsFor = useCallback(
+    (code: string): Doc[] => {
+      const card = cardOf(code);
+      const list: Doc[] = [];
+      if (card && documentType !== 'passport') list.push('cni');
+      if (card && hasPaperCard(code) && documentType !== 'passport')
+        list.push('cni_old');
+      if (documentType !== 'cni') list.push('passport');
+      return list;
+    },
+    [documentType]
+  );
+  const [doc, setDoc] = useState<Doc>(() => {
+    const offered = docsFor(country);
+    const want = documentType ?? 'cni';
+    return offered.includes(want) ? want : (offered[0] ?? 'passport');
+  });
   const [page, setPage] = useState<PageScreen>(
     props.branding?.show_welcome === false
       ? firstScreen(documentType)
@@ -316,7 +376,7 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
           : overlay.name
     : page === 'welcome'
       ? 'intro'
-      : page === 'document'
+      : page === 'document' || page === 'country'
         ? 'document'
         : page === 'chip'
           ? 'chip'
@@ -612,10 +672,31 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
         share={share('document')}
         onBack={back}
         doc={doc}
-        allowPassport={documentType !== 'cni'}
+        docs={docsFor(country)}
+        country={country}
+        flags={flags}
+        onCountry={countries.length > 1 ? () => show('country') : undefined}
+        passportOnly={!cardOf(country) && documentType !== 'passport'}
         training={training}
         onPick={setDoc}
         onContinue={() => show('prepare')}
+      />
+    );
+  } else if (page === 'country') {
+    body = (
+      <CountryPicker
+        share={share('document')}
+        onBack={back}
+        countries={countries}
+        current={country}
+        flags={flags}
+        onPick={(code) => {
+          setCountry(code);
+          // Keep the chosen document if the country offers it, else take its first.
+          const offered = docsFor(code);
+          if (!offered.includes(doc)) setDoc(offered[0] ?? 'passport');
+          void goBack();
+        }}
       />
     );
   } else if (page === 'prepare') {
@@ -624,6 +705,8 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
         share={share('prepare')}
         onBack={back}
         doc={doc}
+        country={documentType === 'passport' ? null : country}
+        flags={flags}
         onShoot={() => void openCamera('front')}
         onUpload={pickImage ? () => void fromGallery('front') : undefined}
       />
@@ -840,11 +923,23 @@ function Consent({
 }
 
 // ── 2. Which document ─────────────────────────────────────────────────────
+/** The card's description: what this country's card is called, and that both sides are photographed. */
+const CARD_SUB: Record<CardKind, Key> = {
+  ner: 'cniSub',
+  aes: 'cniSubAes',
+  ecowas: 'cniSubEcowas',
+  ghana: 'cniSubGhana',
+};
+
 function ChooseDocument({
   share,
   onBack,
   doc,
-  allowPassport,
+  docs,
+  country,
+  flags,
+  onCountry,
+  passportOnly,
   training,
   onPick,
   onContinue,
@@ -852,12 +947,21 @@ function ChooseDocument({
   share: number;
   onBack?: (() => void) | undefined;
   doc: Doc;
-  allowPassport: boolean;
+  /** The documents offered for the country, in order. */
+  docs: Doc[];
+  country: string;
+  flags: string | false;
+  /** Opens the country list; undefined when there is only one country. */
+  onCountry?: (() => void) | undefined;
+  /** The country's card is not read yet: say so. */
+  passportOnly: boolean;
   training: boolean;
   onPick: (d: Doc) => void;
   onContinue: () => void;
 }) {
-  const { palette, T } = useFlow();
+  const { palette, lang, T } = useFlow();
+  const card = cardOf(country);
+  const name = countryName(country, lang);
   const option = (dt: Doc, icon: string, title: Key, sub: Key) => {
     const on = doc === dt;
     return (
@@ -890,6 +994,26 @@ function ChooseDocument({
       </Pressable>
     );
   };
+  const countryRow = (
+    <>
+      <Flag code={country} base={flags} size={28} />
+      <Txt style={[w.optTitle, { flex: 1 }]} numberOfLines={1}>
+        {name}
+      </Txt>
+      {onCountry ? (
+        <Txt style={[w.change, { color: palette.acc }]}>
+          {T('countryChange')}
+        </Txt>
+      ) : null}
+    </>
+  );
+  const rowStyle = [
+    w.option,
+    {
+      backgroundColor: palette.surface,
+      borderRadius: palette.radius === 4 ? 4 : 14,
+    },
+  ];
   return (
     <Page
       share={share}
@@ -904,26 +1028,31 @@ function ChooseDocument({
       }
     >
       <Label>{T('countryLabel')}</Label>
-      <View
-        style={[
-          w.option,
-          {
-            backgroundColor: palette.surface,
-            borderRadius: palette.radius === 4 ? 4 : 14,
-          },
-        ]}
-      >
-        <Svg xml={NIGER_FLAG} palette={palette} width={30} height={20} />
-        <Txt style={[w.optTitle, { flex: 1 }]}>{T('niger')}</Txt>
-      </View>
+      {onCountry ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${T('countryLabel')} : ${name}. ${T('countryChange')}`}
+          onPress={onCountry}
+          style={({ pressed }) => [rowStyle, pressed && { opacity: 0.8 }]}
+        >
+          {countryRow}
+        </Pressable>
+      ) : (
+        <View style={rowStyle}>{countryRow}</View>
+      )}
       <Label>{T('typeLabel')}</Label>
       <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
-        {option('cni', I.card, 'cni', 'cniSub')}
-        {option('cni_old', I.passport, 'cniOld', 'cniOldSub')}
-        {allowPassport
-          ? option('passport', I.passport, 'passport', 'passportSub')
-          : null}
+        {docs.map((dt) =>
+          dt === 'cni'
+            ? option('cni', I.card, 'cni', CARD_SUB[card ?? 'ner'])
+            : dt === 'cni_old'
+              ? option('cni_old', I.passport, 'cniOld', 'cniOldSub')
+              : option('passport', I.passport, 'passport', 'passportSub')
+        )}
       </View>
+      {passportOnly ? (
+        <Txt style={[w.note, { color: palette.mid }]}>{T('passportOnly')}</Txt>
+      ) : null}
     </Page>
   );
 }
@@ -933,16 +1062,21 @@ function Prepare({
   share,
   onBack,
   doc,
+  country,
+  flags,
   onShoot,
   onUpload,
 }: {
   share: number;
   onBack?: (() => void) | undefined;
   doc: Doc;
+  /** The country chosen; null when a passport was asked for and no country shown. */
+  country: string | null;
+  flags: string | false;
   onShoot: () => void;
   onUpload?: (() => void) | undefined;
 }) {
-  const { palette, T } = useFlow();
+  const { palette, lang, T } = useFlow();
   const passport = doc === 'passport';
   const old = doc === 'cni_old';
   const pill = (icon: ReactNode, label: string) => (
@@ -980,10 +1114,12 @@ function Prepare({
       }
     >
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 22 }}>
-        {pill(
-          <Svg xml={NIGER_FLAG} palette={palette} width={26} height={18} />,
-          T('niger')
-        )}
+        {country
+          ? pill(
+              <Flag code={country} base={flags} size={22} />,
+              countryName(country, lang)
+            )
+          : null}
         {pill(
           <Svg
             xml={passport || old ? I.passport : I.card}
@@ -997,7 +1133,8 @@ function Prepare({
       <Tips
         items={[
           [I.sun, 'tipLight'],
-          [I.flat, 'tipFlat'],
+          // A passport or the paper card folds and is held in the hand.
+          [I.flat, passport || old ? 'tipHold' : 'tipFlat'],
           [I.corners, 'tipCorners'],
           [I.sparkle, 'tipGlare'],
         ]}
@@ -1418,4 +1555,5 @@ const w = StyleSheet.create({
   },
   todoText: { fontSize: 16, fontWeight: '600' },
   note: { marginTop: 18, fontSize: 15, textAlign: 'center' },
+  change: { fontSize: 15, fontWeight: '600' },
 });

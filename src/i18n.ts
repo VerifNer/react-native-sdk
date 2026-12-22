@@ -51,13 +51,35 @@ const S = {
   docTitle: ['Choisissez votre document', 'Choose your document'],
   docHelp: ['L’original, en cours de validité.', 'The original, still valid.'],
   countryLabel: ['Pays du document', 'Issuing country'],
-  niger: ['Niger', 'Niger'],
+  countryChange: ['Changer', 'Change'],
+  countryTitle: ['Choisissez le pays', 'Choose the country'],
+  countryHelp: [
+    'Celui qui a délivré votre document.',
+    'The one that issued your document.',
+  ],
+  countrySearch: ['Rechercher un pays', 'Search for a country'],
+  countryNearby: ['Dans la région', 'In the region'],
+  countryAll: ['Tous les pays', 'All countries'],
+  countryNone: [
+    'Aucun pays ne correspond. Essayez son nom en français ou en anglais.',
+    'No country matches. Try its name in English or French.',
+  ],
+  passportOnly: [
+    'Pour ce pays, nous acceptons le passeport. Les cartes d’identité arrivent bientôt.',
+    'For this country, we accept the passport. Identity cards are coming soon.',
+  ],
   typeLabel: ['Type de document', 'Document type'],
   cni: ['Carte d’identité', 'ID card'],
   cniSub: [
     'Carte AES ou carte plastique : recto et verso',
     'AES or plastic card: front and back',
   ],
+  cniSubAes: ['Carte AES : recto et verso', 'AES card: front and back'],
+  cniSubEcowas: [
+    'Carte biométrique CEDEAO : recto et verso',
+    'ECOWAS biometric card: front and back',
+  ],
+  cniSubGhana: ['Ghana Card : recto et verso', 'Ghana Card: front and back'],
   cniOld: ['Ancienne carte d’identité', 'Older ID card'],
   cniOldSub: ['Carte papier : une seule page', 'Paper card: a single page'],
   passport: ['Passeport', 'Passport'],
@@ -83,6 +105,11 @@ const S = {
   tipFlat: [
     'Posé à plat, sur une surface sombre',
     'Lying flat, on a dark surface',
+  ],
+  // A passport or the paper card folds and is held in the hand.
+  tipHold: [
+    'Tenu ouvert : vos doigts au bord, pas sur la photo ni le texte',
+    'Held open: fingers on the edge, not on the photo or the text',
   ],
   tipCorners: ['Les quatre coins bien visibles', 'All four corners visible'],
   tipGlare: ['Aucun reflet sur la photo', 'No glare on the photo'],

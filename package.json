@@ -1,7 +1,7 @@
 {
   "name": "@verifner/react-native",
   "version": "0.1.0-alpha.0",
-  "description": "VerifNer React Native SDK: guided document and selfie capture for Nigerien identity verification",
+  "description": "VerifNer React Native SDK: guided document and selfie capture for identity verification",
   "source": "./src/index.ts",
   "main": "./lib/module/index.js",
   "types": "./lib/typescript/index.d.ts",
