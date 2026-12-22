@@ -11,12 +11,15 @@ import {
   StyleSheet,
   Text,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
 import { t, type Key, type Lang } from '../i18n';
 import type { Palette } from '../core/theme';
+import type { Discard } from '../files';
 import { I, MARK } from './icons';
 import { Svg } from './Svg';
 
@@ -28,6 +31,8 @@ export interface Ctx {
   showProgress: boolean;
   /** An Entreprise branding applies: the progress fill takes its colour. */
   branded: boolean;
+  /** Deletes a file the flow wrote (a no-op without the app's `removeFile`). */
+  discard: Discard;
 }
 
 export const FlowContext = createContext<Ctx | null>(null);
@@ -301,6 +306,8 @@ export interface PageProps {
   foot?: ReactNode;
   /** Keep the content vertically centred (sending, result, errors). */
   middle?: boolean;
+  /** The content was scrolled (the country list fetches the flags on screen). */
+  onScroll?: ((e: NativeSyntheticEvent<NativeScrollEvent>) => void) | undefined;
 }
 
 export function Page({
@@ -314,6 +321,7 @@ export function Page({
   children,
   foot,
   middle,
+  onScroll,
 }: PageProps) {
   const { palette, T } = useFlow();
   return (
@@ -335,6 +343,8 @@ export function Page({
         style={{ flex: 1 }}
         contentContainerStyle={[s.main, center && s.center, middle && s.middle]}
         keyboardShouldPersistTaps="handled"
+        onScroll={onScroll}
+        scrollEventThrottle={onScroll ? 100 : undefined}
       >
         {title ? (
           <Txt

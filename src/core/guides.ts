@@ -90,6 +90,22 @@ export function cropRegion(
   };
 }
 
+/** The part of an image shown in "cover" mode on `stage`: what the person sees. Integers, in image pixels. */
+export function visibleRegion(stage: Size, image: Size): Rect {
+  const scale = Math.max(
+    stage.width / image.width,
+    stage.height / image.height
+  );
+  const width = Math.min(image.width, Math.round(stage.width / scale));
+  const height = Math.min(image.height, Math.round(stage.height / scale));
+  return {
+    x: Math.floor((image.width - width) / 2),
+    y: Math.floor((image.height - height) / 2),
+    width,
+    height,
+  };
+}
+
 /** `size` scaled down so its long edge is at most `maxEdge` (never up). */
 export function fitWithin(size: Size, maxEdge: number): Size {
   const scale = Math.min(1, maxEdge / Math.max(size.width, size.height));

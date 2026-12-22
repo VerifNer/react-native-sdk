@@ -73,4 +73,9 @@ export interface ImageFile {
   uri: string;
   width: number;
   height: number;
+  /**
+   * Flipped left to right compared with the camera's photos: an adapter sets
+   * it on a preview snapshot that copies a mirrored front-camera preview.
+   */
+  mirrored?: boolean | undefined;
 }

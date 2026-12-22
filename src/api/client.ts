@@ -7,8 +7,9 @@
 //   const r = await vn.verify({ front, back, selfie });  // 201 → result
 //
 // Same behaviour as @verifner/web: uploads retry on 5xx and dropped
-// connections (a 4xx is final, the person must act), and the photo check is
-// advice that answers null on any failure.
+// connections, wait out a busy service (503) for about 30 s (a 4xx is final,
+// the person must act), and the photo check is advice that answers null on
+// any failure.
 import type {
   ApiError,
   ClientSession,
@@ -16,8 +17,10 @@ import type {
   PrecheckIssue,
   VerificationResult,
 } from './types';
+import { nextStep, type RetryReason } from '../core/retry';
 import { checkMrzKey, type MrzKey } from '../nfc/mrzKey';
 import type { ChipData } from '../nfc/reader';
+import { MIN_FRAMES, type LivenessBurst } from '../core/liveness';
 
 export interface ClientOptions {
   /** Origin of the VerifNer API, e.g. https://api.verifner.com */
@@ -36,16 +39,27 @@ export type UploadFiles = {
   selfie?: ImageFile | string | undefined;
   /** The document's chip, read over NFC (`readChip`): sent as the `chip` field. */
   chip?: ChipData | undefined;
+  /**
+   * The head-turn challenge after the selfie and the frames taken meanwhile:
+   * sent as the `liveness` field when there is a selfie and at least three
+   * frames, so the API adds its liveness check.
+   */
+  liveness?: LivenessBurst | undefined;
 };
 
 export interface UploadOptions {
   onProgress?: (fraction: number) => void;
-  onRetry?: (attempt: number) => void;
-  /** Total tries on 5xx and network failures (default 3). */
+  /** Before each new try: `busy` while the service answers 503, `network` otherwise. */
+  onRetry?: (attempt: number, reason: RetryReason) => void;
+  /** Total tries on 5xx other than 503 and network failures (default 3). */
   attempts?: number;
+  /** Total tries while the service answers 503 busy (default 6, about 30 s). */
+  busyAttempts?: number;
   timeoutMs?: number;
-  /** First wait between tries, doubled each time (default 1000 ms). */
+  /** First wait after a network failure, doubled each time (default 1000 ms). */
   retryDelayMs?: number;
+  /** Wait after a 503, give or take 20 % (default 5000 ms). */
+  busyWaitMs?: number;
 }
 
 export type VerifyOutcome =
@@ -178,6 +192,12 @@ export function createClient(o: ClientOptions): Client {
           JSON.stringify({ sod, dg1, ...(dg2 ? { dg2 } : {}) })
         );
       }
+      if (
+        files.selfie &&
+        files.liveness &&
+        files.liveness.frames.length >= MIN_FRAMES
+      )
+        form.append('liveness', JSON.stringify(files.liveness));
       const xhr = newXhr();
       xhr.open('POST', `${base}/verify`);
       xhr.timeout = u.timeoutMs ?? 60_000;
@@ -207,21 +227,22 @@ export function createClient(o: ClientOptions): Client {
     files: UploadFiles,
     u: UploadOptions = {}
   ): Promise<VerifyOutcome> {
-    const attempts = u.attempts ?? 3;
     let last: { status: number; body: unknown } | null = null;
-    for (let i = 1; i <= attempts; i++) {
+    for (let i = 1; ; i++) {
       try {
         last = await once(files, u);
-        if (last.status < 500) break;
       } catch {
         last = null;
       }
-      if (i < attempts) {
-        u.onRetry?.(i);
-        await new Promise<void>((res) =>
-          setTimeout(res, (u.retryDelayMs ?? 1000) * 2 ** (i - 1))
-        );
-      }
+      const step = nextStep(last ? last.status : null, i, {
+        networkAttempts: u.attempts,
+        busyAttempts: u.busyAttempts,
+        networkDelayMs: u.retryDelayMs,
+        busyWaitMs: u.busyWaitMs,
+      });
+      if (!step.retry) break;
+      u.onRetry?.(i, step.reason);
+      await new Promise<void>((res) => setTimeout(res, step.waitMs));
     }
     if (!last) throw new NetworkError();
     if (last.status === 201 || last.status === 200)

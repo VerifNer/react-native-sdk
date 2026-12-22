@@ -129,6 +129,14 @@ jobs:
           case "${VERSION%%+*}" in
             *-*)
               TAG_FLAG="--tag next"
+              # Until a stable version exists, `latest` is what a plain
+              # `npm install` gets: it follows the newest prerelease, so it
+              # never stays on an older, broken alpha. Within one line
+              # (alpha.N, beta.N) sort -V orders prereleases correctly; a
+              # rerun of an older tag's workflow keeps `next`.
+              STABLE=$(git tag -l 'v*' | grep -cE '^v[0-9]+\.[0-9]+\.[0-9]+(\+[0-9A-Za-z.-]+)?$' || true)
+              NEWEST=$(git tag -l 'v*' | sed 's/^v//; s/+.*//' | sort -uV | tail -1)
+              if [ "$STABLE" = "0" ] && [ "${VERSION%%+*}" = "$NEWEST" ]; then TAG_FLAG="--tag latest"; fi
               ;;
             *)
               CORE="${VERSION%%+*}"

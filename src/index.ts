@@ -51,6 +51,30 @@ export {
   type Guide,
 } from './core/guides';
 export { t, type Lang } from './i18n';
+export {
+  DEFAULT_FACE_MODEL_URL,
+  faceProblem,
+  loadFaceFinder,
+  type FaceFinder,
+  type FaceProblem,
+} from './core/face';
+export {
+  pickChallenge,
+  Burst,
+  type Direction,
+  type LivenessBurst,
+} from './core/liveness';
+export type { RemoveFile } from './files';
+export {
+  COUNTRY_CODES,
+  allowedCountries,
+  cardOf,
+  countryName,
+  countryOf,
+  searchCountries,
+  type Country,
+} from './core/countries';
+export { DEFAULT_FLAGS_URL } from './ui/Country';
 export { checkMrzKey, mrzKeyFromMrz, type MrzKey } from './nfc/mrzKey';
 export {
   nfcAvailability,
@@ -65,4 +89,4 @@ export {
   type NfcAvailability,
 } from './nfc/reader';
 
-export const version = '0.1.0-alpha.0';
+export const version = '0.1.0-alpha.1';

@@ -1,7 +1,53 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-alpha.1
 
+- The issuing country, as in `@verifner/web`: the document screen shows the
+  country with its round flag and « Changer » opens a list (search in French
+  or English or by code, the countries nearby first, then all by name). A
+  passport is offered for every country, an identity card where VerifNer
+  reads it, with its own name (AES card, ECOWAS card, Ghana Card), and the
+  paper card only for Niger; elsewhere « Pour ce pays, nous acceptons le
+  passeport ». Options `country`, `countries` (one country hides the
+  picker) and `flags`. Hermes has no `Intl.DisplayNames`, so the names ship
+  in a table generated from ICU (`scripts/country-names.mjs`); flags come
+  from cdn.verifner.com, only for the rows on screen.
+- « Tenu ouvert : vos doigts au bord… » for a passport or the paper card,
+  held in the hand rather than laid flat.
+- Face checks on the selfie, as in `@verifner/web`: the web SDK's pico.js
+  port (`core/face.ts`) scans what the person sees at 180 px and asks for one
+  face, near enough and centred in the oval (« Rapprochez-vous un peu »…).
+  The cascade loads once from cdn.verifner.com; `faceModel` points
+  elsewhere or, with `false`, turns the checks off. If it cannot load, the
+  selfie keeps the sharpness and light checks alone.
+- Liveness, as in `@verifner/web`: after the selfie the camera stays open,
+  an arrow asks the person to turn their head left and right in a random
+  order (`liveness.ts` copied from the web SDK: 2.2 s a direction, a frame
+  every 450 ms, 12 at most), and the 320 px frames go up with the selfie as
+  the `liveness` field (only with three frames or more), so the API adds its
+  `liveness` check. On by default; `liveness={false}` turns it off. The
+  review screen adds « Vous avez suivi la flèche ». `verify` takes
+  `liveness` for headless use. Android's snapshots copy the mirrored
+  front-camera preview (`ImageFile.mirrored`), so their directions are sent
+  swapped to match what the frames show.
+- `removeFile`: the flow deletes every photo it writes to the app's cache
+  (camera shots, the quality gate's snapshots, the tries of a compression,
+  the uploads) as soon as it is done with it: snapshots right after they are
+  scored, a retaken photo at once, the uploads once sent or abandoned, and
+  everything when the flow closes. React Native has no file API, so the app
+  passes one line with its file library; without it nothing is deleted, as
+  before. A picture from `pickImage` is never deleted, only the flow's copy.
+- A busy service (503 `service_busy`) is waited out for about 30 s, as in
+  `@verifner/web`: six tries about 5 s apart with jitter, « Beaucoup de
+  demandes en ce moment, merci de patienter… » under the progress, then an
+  error that keeps the photos for another try. `onRetry` gets the reason
+  (`busy` or `network`); `busyAttempts` and `busyWaitMs` tune it.
+- `business_verification_required` shows the « service unavailable » screen,
+  like `insufficient_balance`, which now also suggests contacting the
+  organisation.
+- The photo check's messages follow `@verifner/web`: advice in the
+  conditional (« On dirait le verso… »), since the model can be wrong. The
+  paper CNI is « tenue ouverte », held in the hand.
 - NFC chip reading, off by default: `nfcAvailability`, `readChip`,
   `cancelChipRead`, `mrzKeyFromMrz`, and `chip` in `verify`. The first native
   code in the package (Android on JMRTD, iOS on NFCPassportReader), compiled

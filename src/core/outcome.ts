@@ -31,7 +31,18 @@ export function failureFor(code: string): Failure {
     };
   if (code.startsWith('session_') || code === 'unauthorized')
     return { code, title: 'errExpiredTitle', text: 'errExpired', retry: null };
-  if (code === 'insufficient_balance')
+  // Still busy after about 30 s of waiting: the session is open, the photos kept.
+  if (code === 'service_busy')
+    return {
+      code,
+      title: 'errUnavailableTitle',
+      text: 'errBusy',
+      retry: 'send',
+    };
+  if (
+    code === 'insufficient_balance' ||
+    code === 'business_verification_required'
+  )
     return {
       code,
       title: 'errUnavailableTitle',

@@ -51,13 +51,35 @@ const S = {
   docTitle: ['Choisissez votre document', 'Choose your document'],
   docHelp: ['L’original, en cours de validité.', 'The original, still valid.'],
   countryLabel: ['Pays du document', 'Issuing country'],
-  niger: ['Niger', 'Niger'],
+  countryChange: ['Changer', 'Change'],
+  countryTitle: ['Choisissez le pays', 'Choose the country'],
+  countryHelp: [
+    'Celui qui a délivré votre document.',
+    'The one that issued your document.',
+  ],
+  countrySearch: ['Rechercher un pays', 'Search for a country'],
+  countryNearby: ['Dans la région', 'In the region'],
+  countryAll: ['Tous les pays', 'All countries'],
+  countryNone: [
+    'Aucun pays ne correspond. Essayez son nom en français ou en anglais.',
+    'No country matches. Try its name in English or French.',
+  ],
+  passportOnly: [
+    'Pour ce pays, nous acceptons le passeport. Les cartes d’identité arrivent bientôt.',
+    'For this country, we accept the passport. Identity cards are coming soon.',
+  ],
   typeLabel: ['Type de document', 'Document type'],
   cni: ['Carte d’identité', 'ID card'],
   cniSub: [
     'Carte AES ou carte plastique : recto et verso',
     'AES or plastic card: front and back',
   ],
+  cniSubAes: ['Carte AES : recto et verso', 'AES card: front and back'],
+  cniSubEcowas: [
+    'Carte biométrique CEDEAO : recto et verso',
+    'ECOWAS biometric card: front and back',
+  ],
+  cniSubGhana: ['Ghana Card : recto et verso', 'Ghana Card: front and back'],
   cniOld: ['Ancienne carte d’identité', 'Older ID card'],
   cniOldSub: ['Carte papier : une seule page', 'Paper card: a single page'],
   passport: ['Passeport', 'Passport'],
@@ -75,14 +97,19 @@ const S = {
     'You will photograph the page with your photo.',
   ],
   prepHelpOld: [
-    'Ouvrez la carte à plat : toute la page, photo et empreinte comprises, doit être visible.',
-    'Open the card flat: the whole page, photo and fingerprint included, must be visible.',
+    'Tenez la carte ouverte : toute la page, photo et empreinte comprises, doit être visible.',
+    'Hold the card open: the whole page, photo and fingerprint included, must be visible.',
   ],
   shootOld: ['Photographier la carte', 'Photograph the card'],
   tipLight: ['Un endroit bien éclairé', 'A well-lit place'],
   tipFlat: [
     'Posé à plat, sur une surface sombre',
     'Lying flat, on a dark surface',
+  ],
+  // A passport or the paper card folds and is held in the hand.
+  tipHold: [
+    'Tenu ouvert : vos doigts au bord, pas sur la photo ni le texte',
+    'Held open: fingers on the edge, not on the photo or the text',
   ],
   tipCorners: ['Les quatre coins bien visibles', 'All four corners visible'],
   tipGlare: ['Aucun reflet sur la photo', 'No glare on the photo'],
@@ -166,37 +193,54 @@ const S = {
     'Your face is sharp and well lit',
   ],
   chkAlone: ['Vous êtes seul sur la photo', 'You are alone in the photo'],
+  chkMoved: ['Vous avez suivi la flèche', 'You followed the arrow'],
+  // Liveness: after the selfie, the head turns the API checks against it
+  liveIntro: [
+    'Maintenant, suivez la flèche en gardant le visage dans l’ovale',
+    'Now follow the arrow, keeping your face in the oval',
+  ],
+  liveLeft: [
+    'Tournez lentement la tête vers votre gauche',
+    'Slowly turn your head to your left',
+  ],
+  liveRight: [
+    'Tournez lentement la tête vers votre droite',
+    'Slowly turn your head to your right',
+  ],
+  liveUp: ['Levez lentement la tête', 'Slowly lift your head'],
+  liveDone: ['Merci, c’est tout', 'Thank you, that is all'],
   retake: ['Reprendre', 'Retake'],
   confirm: ['Valider', 'Confirm'],
   pcChecking: ['Vérification de la photo…', 'Checking the photo…'],
   pcOk: ['Photo lisible', 'The photo is readable'],
+  // Advice, never a verdict: the model can be wrong, so the copy says "seems".
   pcNotDocument: [
-    'Nous ne voyons pas de pièce d’identité sur la photo',
-    'We cannot see an identity document in the photo',
+    'Nous ne distinguons pas bien la pièce d’identité : vérifiez la photo',
+    'We cannot make out the identity document: check the photo',
   ],
   pcWrongFront: [
-    'C’est le verso : photographiez le recto, avec votre photo',
-    'This is the back: photograph the front, with your photo',
+    'On dirait le verso : le recto est le côté avec votre photo',
+    'This looks like the back: the front is the side with your photo',
   ],
   pcWrongBack: [
-    'C’est le recto : retournez la carte',
-    'This is the front: turn the card over',
+    'On dirait le recto : le verso est le côté avec les lignes de caractères',
+    'This looks like the front: the back is the side with the lines of characters',
   ],
   pcCutOff: [
-    'Une partie du document est coupée : reculez un peu',
-    'Part of the document is cut off: step back a little',
+    'Le document semble coupé : vérifiez que les quatre coins sont sur la photo',
+    'The document looks cut off: check that all four corners are in the photo',
   ],
   pcObstructed: [
-    'Un doigt ou un objet cache le document',
-    'A finger or an object covers the document',
+    'Quelque chose semble cacher une partie du document : vérifiez vos doigts',
+    'Something seems to cover part of the document: check your fingers',
   ],
   pcGlare: [
-    'Un reflet cache le texte : inclinez un peu la pièce',
-    'Glare hides the text: tilt the document a little',
+    'Un reflet semble gêner la lecture : inclinez un peu la pièce',
+    'Glare seems to hamper reading: tilt the document a little',
   ],
   pcIllegible: [
-    'Le texte est difficile à lire : reprenez la photo plus près',
-    'The text is hard to read: take the photo closer',
+    'Le texte semble difficile à lire : si c’est le cas, reprenez plus près',
+    'The text looks hard to read: if so, retake closer',
   ],
 
   // Back of the card
@@ -233,6 +277,11 @@ const S = {
   network: [
     'Connexion perdue, nouvelle tentative…',
     'Connection lost, retrying…',
+  ],
+  // The API answers 503: the service is busy, the upload waits and tries again.
+  busy: [
+    'Beaucoup de demandes en ce moment, merci de patienter…',
+    'Many requests right now, please wait…',
   ],
 
   // Result
@@ -288,8 +337,13 @@ const S = {
     'Service temporarily unavailable',
   ],
   errUnavailable: [
-    'La vérification ne peut pas aboutir pour le moment. Réessayez plus tard.',
-    'The verification cannot go through right now. Try again later.',
+    'La vérification ne peut pas aboutir pour le moment. Réessayez plus tard ou contactez l’organisation qui vous l’a demandée.',
+    'The verification cannot go through right now. Try again later or contact the organisation that asked you for it.',
+  ],
+  // Still busy after about 30 s of waiting: the session is open, the photos are kept.
+  errBusy: [
+    'Le service est très sollicité. Patientez une minute puis réessayez : vos photos sont conservées.',
+    'The service is very busy. Wait a minute, then try again: your photos are kept.',
   ],
   // The chip step (NFC), after the document photos
   chipTitle: ['Lisez la puce du document', 'Read the document’s chip'],

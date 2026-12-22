@@ -253,6 +253,52 @@ test('verify() retries 5xx and dropped connections, then succeeds', async () => 
   assert.deepEqual(fields(x.sent[0]!.form), ['front']);
 });
 
+test('verify() sends the liveness burst with a selfie and at least three frames', async () => {
+  const x = fakeXhr([
+    { status: 201, body: result },
+    { status: 201, body: result },
+    { status: 201, body: result },
+  ]);
+  const client = createClient({ ...base, xhr: x.factory });
+  const burst = {
+    challenge: ['left', 'right'] as const,
+    frames: ['a', 'b', 'c'],
+  };
+  await client.verify({
+    front: 'file:///f.jpg',
+    selfie: 'file:///s.jpg',
+    liveness: { challenge: [...burst.challenge], frames: burst.frames },
+  });
+  assert.deepEqual(fields(x.sent[0]!.form), ['front', 'selfie', 'liveness']);
+  // Too few frames, or no selfie to measure them against: left out.
+  await client.verify({
+    front: 'file:///f.jpg',
+    selfie: 'file:///s.jpg',
+    liveness: { challenge: ['left', 'right'], frames: ['a', 'b'] },
+  });
+  assert.deepEqual(fields(x.sent[1]!.form), ['front', 'selfie']);
+  await client.verify({
+    front: 'file:///f.jpg',
+    liveness: { challenge: ['left', 'right'], frames: burst.frames },
+  });
+  assert.deepEqual(fields(x.sent[2]!.form), ['front']);
+});
+
+test('verify() waits out a busy service (503) and says so', async () => {
+  const x = fakeXhr([
+    { status: 503, body: { error: { code: 'service_busy', message: 'busy' } } },
+    { status: 503, body: { error: { code: 'service_busy', message: 'busy' } } },
+    { status: 201, body: result },
+  ]);
+  const retries: string[] = [];
+  const out = await createClient({ ...base, xhr: x.factory }).verify(
+    { front: 'file:///f.jpg' },
+    { busyWaitMs: 1, onRetry: (n, why) => retries.push(`${n}:${why}`) }
+  );
+  assert.equal(out.ok, true);
+  assert.deepEqual(retries, ['1:busy', '2:busy']);
+});
+
 test('verify() never retries a 4xx: the person must act', async () => {
   const x = fakeXhr([
     {
@@ -281,7 +327,7 @@ test('verify() reports the last 5xx, or NetworkError when nothing got through', 
   ]);
   const out = await createClient({ ...base, xhr: fivexx.factory }).verify(
     { front: 'file:///f.jpg' },
-    { retryDelayMs: 1, attempts: 2 }
+    { retryDelayMs: 1, attempts: 2, busyAttempts: 2, busyWaitMs: 1 }
   );
   assert.deepEqual(out, {
     ok: false,

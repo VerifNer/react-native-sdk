@@ -15,10 +15,29 @@ import { Ellipse, Path, Rect, Svg as SvgCanvas } from 'react-native-svg';
 import type { ImageFile } from '../api/types';
 import type { Doc, Kind } from '../core/flow';
 import { GUIDES, guideRect, type Guide, type Size } from '../core/guides';
+import {
+  arrowFor,
+  asSeen,
+  Burst,
+  MAX_FRAMES,
+  pickChallenge,
+  type Direction,
+  type LivenessBurst,
+} from '../core/liveness';
 import { Stability } from '../core/quality';
 import type { Key } from '../i18n';
 import type { CameraAdapter, CameraHandle } from '../camera/types';
-import { prepareUpload, probeQuality } from '../camera/process';
+import {
+  livenessFrame,
+  prepareUpload,
+  probeFace,
+  probeQuality,
+} from '../camera/process';
+import {
+  loadFaceFinder,
+  type FaceFinder,
+  type FaceProblem,
+} from '../core/face';
 import { I } from './icons';
 import { IconButton, Txt, useFlow } from './kit';
 import { Svg } from './Svg';
@@ -35,10 +54,15 @@ interface Props {
   kind: Kind;
   doc: Doc;
   autoCapture: boolean;
+  /** After the selfie, the head-turn challenge (needs `takeSnapshot`). */
+  liveness: boolean;
+  /** The face detector's cascade for the selfie, or false for none. */
+  faceModel: string | false;
   /** Offer the gallery (documents only). */
   onGallery?: (() => void) | undefined;
   onBack: () => void;
-  onCaptured: (image: ImageFile) => void;
+  /** `burst`: the liveness frames, after a selfie with the challenge. */
+  onCaptured: (image: ImageFile, burst?: LivenessBurst) => void;
   onError: (
     code: 'camera_unavailable' | 'camera_denied' | 'capture_failed'
   ) => void;
@@ -65,12 +89,14 @@ export function CameraScreen({
   kind,
   doc,
   autoCapture,
+  liveness,
+  faceModel,
   onGallery,
   onBack,
   onCaptured,
   onError,
 }: Props) {
-  const { palette, T } = useFlow();
+  const { palette, T, discard } = useFlow();
   const guide = guideFor(kind, doc);
   const { title, instruction } = texts(kind, doc);
   const ref = useRef<CameraHandle>(null);
@@ -87,6 +113,11 @@ export function CameraScreen({
   const [busy, setBusy] = useState(false);
   /** The photo is in hand: release the camera while it is cropped and compressed. */
   const [taken, setTaken] = useState(false);
+  /** The head-turn challenge on screen: the direction asked and its progress. */
+  const [live, setLive] = useState<{
+    direction: Direction | null;
+    progress: number;
+  } | null>(null);
   const firing = useRef(false);
   const alive = useRef(true);
   // The latest callbacks, so a parent re-render never restarts the gate.
@@ -111,19 +142,103 @@ export function CameraScreen({
     firing.current = true;
     setBusy(true);
     try {
-      const photo = await ref.current.takePhoto();
-      if (alive.current) setTaken(true);
+      const handle = ref.current;
+      const photo = await handle.takePhoto();
       const st = stageRef.current;
       // Documents are cropped to the guide; the selfie keeps the whole frame.
-      const out = await prepareUpload(
-        photo,
-        kind !== 'selfie' && st ? { stage: st, guide } : undefined
-      );
-      if (alive.current) cb.current.onCaptured(out);
+      const prepare = () =>
+        prepareUpload(
+          photo,
+          kind !== 'selfie' && st ? { stage: st, guide } : undefined,
+          { discard, ownSource: true }
+        );
+      let out: ImageFile;
+      let burst: LivenessBurst | undefined;
+      if (kind === 'selfie' && liveness && handle.takeSnapshot) {
+        // The frontal shot is the reference; the burst that follows is measured against it.
+        const prepared = prepare();
+        prepared.catch(() => {});
+        setBusy(false);
+        burst = await challenge(handle);
+        if (alive.current) setBusy(true);
+        if (alive.current) setTaken(true);
+        out = await prepared;
+      } else {
+        if (alive.current) setTaken(true);
+        out = await prepare();
+      }
+      if (alive.current) cb.current.onCaptured(out, burst);
+      else discard(out.uri);
     } catch {
       if (alive.current) cb.current.onError('capture_failed');
     }
-  }, [kind, guide]);
+    // `challenge` only reads refs and state setters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, guide, discard, liveness]);
+
+  /**
+   * The liveness challenge on the open selfie camera: an arrow and a sentence
+   * per direction, a thin progress line, a small frame every few hundred
+   * milliseconds. Nothing is judged here; the API reads the head pose on
+   * each frame against the selfie.
+   */
+  async function challenge(handle: CameraHandle): Promise<LivenessBurst> {
+    const directions = pickChallenge();
+    const run = new Burst(directions, Date.now());
+    const frames: string[] = [];
+    const pending: Promise<void>[] = [];
+    let inFlight = false;
+    let mirrored = false;
+    setFrame(null);
+    setLit(false);
+    setStatus({ text: 'liveIntro', tone: '' });
+    setLive({ direction: null, progress: 0 });
+    let shown: Direction | null = null;
+    for (;;) {
+      if (!alive.current) break;
+      const s = run.tick(Date.now());
+      if (s.direction !== shown) {
+        shown = s.direction;
+        if (s.direction)
+          setStatus({
+            text:
+              s.direction === 'left'
+                ? 'liveLeft'
+                : s.direction === 'right'
+                  ? 'liveRight'
+                  : 'liveUp',
+            tone: '',
+          });
+      }
+      setLive({ direction: s.direction, progress: s.progress });
+      // A snapshot takes 100–300 ms: never two at once, a slow phone just sends fewer.
+      if (s.capture && !inFlight && frames.length < MAX_FRAMES) {
+        inFlight = true;
+        pending.push(
+          handle.takeSnapshot!()
+            .then((shot) => {
+              if (shot.mirrored) mirrored = true;
+              return livenessFrame(shot, discard);
+            })
+            .then((b64) => {
+              if (b64) frames.push(b64);
+            })
+            .catch(() => {})
+            .finally(() => {
+              inFlight = false;
+            })
+        );
+      }
+      if (s.done) break;
+      await new Promise<void>((r) => setTimeout(r, 100));
+    }
+    await Promise.all(pending);
+    if (alive.current) {
+      setLive(null);
+      setStatus({ text: 'liveDone', tone: 'ok' });
+    }
+    return { challenge: asSeen(directions, mirrored), frames };
+  }
 
   // The shutter works after a while whatever the checks say.
   useEffect(() => {
@@ -134,6 +249,20 @@ export function CameraScreen({
     );
     return () => clearTimeout(t);
   }, [ready]);
+
+  // The selfie's face checks, once the detector has loaded; without it they are skipped.
+  const faces = useRef<FaceFinder | null>(null);
+  useEffect(() => {
+    faces.current = null;
+    if (kind !== 'selfie' || faceModel === false) return;
+    let on = true;
+    void loadFaceFinder(faceModel).then((f) => {
+      if (on) faces.current = f;
+    });
+    return () => {
+      on = false;
+    };
+  }, [kind, faceModel]);
 
   // The live gate: snapshot, crop to the guide, score, repeat.
   useEffect(() => {
@@ -153,9 +282,13 @@ export function CameraScreen({
         const st = stageRef.current;
         if (st) {
           let q = null;
+          let face: FaceProblem | null | undefined;
           try {
             const shot = await handle.takeSnapshot!();
-            q = await probeQuality(shot, st, guide);
+            const finder = faces.current;
+            if (finder)
+              face = await probeFace(shot, st, guide, finder, discard);
+            q = await probeQuality(shot, st, guide, discard);
           } catch {
             q = null;
           }
@@ -169,9 +302,11 @@ export function CameraScreen({
             }
           } else {
             failures = 0;
-            const steady = stability.push(q);
+            // In the dark the detector sees nothing: light comes first.
+            const problem: Key | null =
+              q.problem === 'dark' ? 'dark' : (face ?? q.problem);
+            const steady = stability.push({ problem });
             const streak = stability.count;
-            const problem = q.problem;
             setFrame(problem === null ? 'good' : 'bad');
             const isReady = problem === null && (steady || streak >= 2);
             setLit(isReady);
@@ -199,9 +334,9 @@ export function CameraScreen({
     return () => {
       stop = true;
     };
-  }, [ready, kind, guide, autoCapture, snap, instruction]);
+  }, [ready, kind, guide, autoCapture, snap, instruction, discard]);
 
-  const enabled = ready && !busy && (lit || unlocked);
+  const enabled = ready && !busy && !live && (lit || unlocked);
   const cut = stage ? guideRect(stage, guide) : null;
   const stroke =
     frame === 'good'
@@ -276,6 +411,46 @@ export function CameraScreen({
                 />
               )}
             </SvgCanvas>
+          ) : null}
+          {live?.direction && stage ? (
+            // Beside the oval, on the side the person turns to (the preview is a mirror).
+            <View
+              style={[StyleSheet.absoluteFill, c.center]}
+              pointerEvents="none"
+            >
+              <Txt
+                style={[
+                  c.arrow,
+                  {
+                    transform:
+                      live.direction === 'up'
+                        ? [{ translateY: -0.42 * stage.height }]
+                        : [
+                            {
+                              translateX:
+                                (live.direction === 'left' ? -0.38 : 0.38) *
+                                stage.width,
+                            },
+                          ],
+                  },
+                ]}
+              >
+                {arrowFor(live.direction)}
+              </Txt>
+            </View>
+          ) : null}
+          {live ? (
+            <View style={c.liveTrack} pointerEvents="none">
+              <View
+                style={[
+                  c.liveFill,
+                  {
+                    width: `${Math.round(live.progress * 100)}%`,
+                    backgroundColor: palette.okDot,
+                  },
+                ]}
+              />
+            </View>
           ) : null}
           {busy ? (
             <View style={[StyleSheet.absoluteFill, c.busy]}>
@@ -370,6 +545,26 @@ const c = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: '#000',
   },
+  center: { alignItems: 'center', justifyContent: 'center' },
+  arrow: {
+    fontSize: 64,
+    lineHeight: 72,
+    color: '#ffffff',
+    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 12,
+  },
+  liveTrack: {
+    position: 'absolute',
+    left: '12%',
+    right: '12%',
+    bottom: 10,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255,255,255,0.25)',
+    overflow: 'hidden',
+  },
+  liveFill: { height: '100%' },
   busy: {
     alignItems: 'center',
     justifyContent: 'center',

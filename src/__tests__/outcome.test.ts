@@ -11,6 +11,16 @@ test('every API error says what to do next', () => {
   assert.equal(failureFor('network').retry, 'send');
   assert.equal(failureFor('camera_denied').retry, 'camera');
   assert.equal(failureFor('rate_limited').title, 'errFailedTitle');
+  assert.equal(
+    failureFor('business_verification_required').title,
+    'errUnavailableTitle'
+  );
+});
+
+test('a service still busy after the waits keeps the photos for another try', () => {
+  const f = failureFor('service_busy');
+  assert.equal(f.text, 'errBusy');
+  assert.equal(f.retry, 'send');
 });
 
 test('the wrong side reads differently for each side', () => {
@@ -24,6 +34,7 @@ test('French and English both say something', () => {
     'unreadable',
     'session_expired',
     'insufficient_balance',
+    'service_busy',
     'network',
     'camera_denied',
     'capture_failed',

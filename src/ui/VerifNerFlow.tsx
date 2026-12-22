@@ -48,16 +48,27 @@ import {
   type ScreenKey,
   type Step,
 } from '../core/flow';
+import {
+  allowedCountries,
+  cardOf,
+  countryName,
+  countryOf,
+  hasPaperCard,
+  type CardKind,
+} from '../core/countries';
+import { DEFAULT_FACE_MODEL_URL } from '../core/face';
+import type { LivenessBurst } from '../core/liveness';
 import { failureFor, precheckMessage, type Failure } from '../core/outcome';
+import { discarder, Scratch, type RemoveFile } from '../files';
 import { palette as makePalette } from '../core/theme';
 import { t, type Key, type Lang } from '../i18n';
 import { nfcAvailability, type ChipData } from '../nfc/reader';
 import { CameraScreen } from './CameraScreen';
+import { CountryPicker, DEFAULT_FLAGS_URL, Flag } from './Country';
 import { ChipStep } from './ChipStep';
 import {
   FLIP_ILLUSTRATION,
   I,
-  NIGER_FLAG,
   SELFIE_ILLUSTRATION,
   documentIllustration,
 } from './icons';
@@ -100,6 +111,34 @@ export interface VerifNerFlowProps {
   /** Check each document photo with VerifNer's vision model and say what to fix before confirming. Advice only. Default true. */
   precheck?: boolean;
   /**
+   * After the selfie, ask the person to turn their head left and right in a
+   * random order and send the small frames taken meanwhile, so the API adds
+   * its liveness check (a printed photo or a screen cannot follow). About six
+   * seconds. Default true; needs the selfie and a camera adapter with
+   * `takeSnapshot`.
+   */
+  liveness?: boolean;
+  /**
+   * Where the selfie's face detector loads its cascade (about 240 KB, once):
+   * the camera then asks for one face, near enough and centred in the oval.
+   * Default cdn.verifner.com; `false` keeps only the sharpness and light
+   * checks. A cascade that cannot load just drops the face checks.
+   */
+  faceModel?: string | false;
+  /**
+   * The issuing country picked at first, alpha-3 (`'SEN'`) or alpha-2.
+   * Default Niger when offered, else the first of `countries`.
+   */
+  country?: string;
+  /**
+   * The countries the person may choose from, alpha-3 or alpha-2. Default
+   * every country. A passport is offered for each; an identity card only
+   * where VerifNer reads it. With one country the picker is not shown.
+   */
+  countries?: string[];
+  /** Base URL of the round flags (`<url>/sn.svg`), or false for the country code instead. */
+  flags?: string | false;
+  /**
    * After the document photos, read the document's chip over NFC and send it
    * with them. Only when the app was built with the NFC reader (docs/nfc.md)
    * and the phone has NFC turned on; otherwise the step does not show. The
@@ -113,6 +152,15 @@ export interface VerifNerFlowProps {
    * with react-native-image-picker. Resolve null when the person cancels.
    */
   pickImage?: () => Promise<ImageFile | null>;
+  /**
+   * Deletes a local file. The flow writes photos of the document and the face
+   * to the app's cache (camera shots, the quality gate's snapshots, the
+   * uploads) and, with this, deletes each one as soon as it is done with it:
+   * strongly recommended. One line with your file library, e.g.
+   * `(uri) => RNFS.unlink(uri.replace('file://', ''))`. Never called on a
+   * picture from `pickImage`, only on the copies the flow made of it.
+   */
+  removeFile?: RemoveFile;
   onComplete?: (result: VerificationResult) => void;
   onError?: (error: { code: string; message: string }) => void;
   /** Fires on each step change, for analytics. */
@@ -123,7 +171,13 @@ export interface VerifNerFlowProps {
 }
 
 type PageScreen =
-  'welcome' | 'document' | 'prepare' | 'flip' | 'chip' | 'selfiePrep';
+  | 'welcome'
+  | 'document'
+  | 'country'
+  | 'prepare'
+  | 'flip'
+  | 'chip'
+  | 'selfiePrep';
 type Overlay =
   | { name: 'camera'; kind: Kind }
   | { name: 'review'; kind: Kind; image: ImageFile }
@@ -144,6 +198,9 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
     showVerdict = false,
     autoCapture = false,
     precheck = true,
+    liveness = true,
+    faceModel = DEFAULT_FACE_MODEL_URL,
+    flags = DEFAULT_FLAGS_URL,
     nfc = false,
     pickImage,
   } = props;
@@ -157,7 +214,39 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
   const [brand, setBrand] = useState<Branding | null>(props.branding ?? null);
   const [mode, setMode] = useState<'live' | 'test' | null>(null);
   const [training, setTraining] = useState(false);
-  const [doc, setDoc] = useState<Doc>(documentType ?? 'cni');
+  const countries = useMemo(
+    () => allowedCountries(props.countries, documentType === 'cni'),
+    // A new array from the parent on every render must not reset the choice.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [(props.countries ?? []).join(','), documentType]
+  );
+  /** The issuing country, alpha-3: it decides which documents are offered. */
+  const [country, setCountry] = useState<string>(() => {
+    const asked = countryOf(props.country)?.code;
+    return asked && countries.includes(asked)
+      ? asked
+      : countries.includes('NER')
+        ? 'NER'
+        : countries[0]!;
+  });
+  /** What the picker offers for a country, in the order shown. */
+  const docsFor = useCallback(
+    (code: string): Doc[] => {
+      const card = cardOf(code);
+      const list: Doc[] = [];
+      if (card && documentType !== 'passport') list.push('cni');
+      if (card && hasPaperCard(code) && documentType !== 'passport')
+        list.push('cni_old');
+      if (documentType !== 'cni') list.push('passport');
+      return list;
+    },
+    [documentType]
+  );
+  const [doc, setDoc] = useState<Doc>(() => {
+    const offered = docsFor(country);
+    const want = documentType ?? 'cni';
+    return offered.includes(want) ? want : (offered[0] ?? 'passport');
+  });
   const [page, setPage] = useState<PageScreen>(
     props.branding?.show_welcome === false
       ? firstScreen(documentType)
@@ -166,7 +255,25 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   const history = useRef<PageScreen[]>([]);
   const shots = useRef<Partial<Record<Kind, ImageFile>>>({});
+  const discard = useMemo(
+    () => discarder(props.removeFile),
+    [props.removeFile]
+  );
+  /** The photos waiting to be sent, deleted once sent or abandoned. */
+  const scratch = useMemo(() => new Scratch(discard), [discard]);
+  useEffect(() => () => scratch.clear(), [scratch]);
+  /** Forget the photos taken so far, and their files. */
+  const dropShots = useCallback(() => {
+    for (const f of Object.values(shots.current)) scratch.drop(f?.uri);
+    shots.current = {};
+    burst.current = {};
+  }, [scratch]);
   const chip = useRef<ChipData | null>(null);
+  /** The liveness frames of the selfie under review, then of the one confirmed. */
+  const burst = useRef<{
+    review?: LivenessBurst | undefined;
+    kept?: LivenessBurst | undefined;
+  }>({});
   // The chip step shows only when the phone can read one right now.
   const [chipReady, setChipReady] = useState(false);
   useEffect(() => {
@@ -269,7 +376,7 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
           : overlay.name
     : page === 'welcome'
       ? 'intro'
-      : page === 'document'
+      : page === 'document' || page === 'country'
         ? 'document'
         : page === 'chip'
           ? 'chip'
@@ -305,57 +412,72 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
       if (!picked || !alive.current) return;
       setOverlay({ name: 'processing' });
       try {
-        const image = await prepareUpload(picked);
+        const image = await prepareUpload(picked, undefined, { discard });
+        scratch.keep(image.uri);
         if (alive.current) setOverlay({ name: 'review', kind, image });
+        else scratch.drop(image.uri);
       } catch {
         if (alive.current) fail(failureFor('file_unreadable'));
       }
     },
-    [pickImage, fail]
+    [pickImage, fail, discard, scratch]
   );
 
   // ── Sending ───────────────────────────────────────────────────────────
   const [progress, setProgress] = useState(0);
-  const [retrying, setRetrying] = useState(false);
+  const [retrying, setRetrying] = useState<'busy' | 'network' | null>(null);
   const send = useCallback(async () => {
     history.current = [];
     setProgress(0);
-    setRetrying(false);
+    setRetrying(null);
     setOverlay({ name: 'sending' });
     const { front, back, selfie: face } = shots.current;
     if (!front) return fail(failureFor('unreadable'));
     try {
       const out = await client.verify(
-        { front, back, selfie: face, chip: chip.current ?? undefined },
+        {
+          front,
+          back,
+          selfie: face,
+          chip: chip.current ?? undefined,
+          liveness: face ? burst.current.kept : undefined,
+        },
         {
           onProgress: (f) => {
             if (!alive.current) return;
             setProgress(f);
-            if (f >= 1) setRetrying(false);
+            if (f >= 1) setRetrying(null);
           },
-          onRetry: () => alive.current && setRetrying(true),
+          onRetry: (_, reason) => alive.current && setRetrying(reason),
         }
       );
       if (!alive.current) return;
       if (out.ok) {
+        dropShots();
         setOverlay({ name: 'result', result: out.result });
         cb.current.onComplete?.(out.result);
         return;
       }
-      fail(failureFor(out.error.code));
+      const f = failureFor(out.error.code);
+      // Photos that can no longer be sent go now; a retake replaces them anyway.
+      if (f.retry !== 'send') dropShots();
+      fail(f);
     } catch {
       if (alive.current) fail(failureFor('network'));
     }
-  }, [client, fail]);
+  }, [client, fail, dropShots]);
 
   const confirm = useCallback(
     (kind: Kind, image: ImageFile) => {
+      const old = shots.current[kind];
+      if (old && old.uri !== image.uri) scratch.drop(old.uri);
       shots.current[kind] = image;
+      if (kind === 'selfie') burst.current.kept = burst.current.review;
       const n = nextAfter(kind, doc, selfie, chipReady);
       if (n === 'send') void send();
       else show(n);
     },
-    [doc, selfie, chipReady, send, show]
+    [doc, selfie, chipReady, send, show, scratch]
   );
 
   /** The chip step is over, with a chip or without. */
@@ -372,7 +494,7 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
     (f: Failure) => {
       switch (f.retry) {
         case 'retake':
-          shots.current = {};
+          dropShots();
           chip.current = null;
           history.current = [];
           return show('prepare', false);
@@ -387,7 +509,7 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
           return void preflight();
       }
     },
-    [openCamera, preflight, send, show]
+    [openCamera, preflight, send, show, dropShots]
   );
 
   // ── Android back ──────────────────────────────────────────────────────
@@ -395,6 +517,7 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (overlay) {
         if (overlay.name === 'camera' || overlay.name === 'review') {
+          if (overlay.name === 'review') scratch.drop(overlay.image.uri);
           setOverlay(null);
           return true;
         }
@@ -411,7 +534,7 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
       return false;
     });
     return () => sub.remove();
-  }, [overlay, goBack]);
+  }, [overlay, goBack, scratch]);
 
   // ── Render ────────────────────────────────────────────────────────────
   const ctx = useMemo(
@@ -422,8 +545,9 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
       showSecured: brand?.show_secured !== false,
       showProgress: brand?.show_progress !== false,
       branded: !!brand,
+      discard,
     }),
-    [pal, lang, props.fontFamily, brand]
+    [pal, lang, props.fontFamily, brand, discard]
   );
   const back = history.current.length > 0 ? () => void goBack() : undefined;
   const closeButton = props.onExit ? (
@@ -438,15 +562,19 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
         kind={overlay.kind}
         doc={overlay.kind === 'back' ? 'cni' : doc}
         autoCapture={autoCapture}
+        liveness={liveness && overlay.kind === 'selfie'}
+        faceModel={faceModel}
         onGallery={
           pickImage && overlay.kind !== 'selfie'
             ? () => void fromGallery(overlay.kind)
             : undefined
         }
         onBack={() => setOverlay(null)}
-        onCaptured={(image) =>
-          setOverlay({ name: 'review', kind: overlay.kind, image })
-        }
+        onCaptured={(image, frames) => {
+          scratch.keep(image.uri);
+          if (overlay.kind === 'selfie') burst.current.review = frames;
+          setOverlay({ name: 'review', kind: overlay.kind, image });
+        }}
         onError={(code) => fail(failureFor(code))}
       />
     );
@@ -456,13 +584,18 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
         key={overlay.image.uri}
         kind={overlay.kind}
         image={overlay.image}
+        moved={overlay.kind === 'selfie' && !!burst.current.review}
         share={share(overlay.kind === 'selfie' ? 'selfie' : overlay.kind)}
         precheck={
           precheck && overlay.kind !== 'selfie'
             ? (side) => client.precheck(overlay.image, doc, side)
             : null
         }
-        onRetake={() => void openCamera(overlay.kind)}
+        onRetake={() => {
+          scratch.drop(overlay.image.uri);
+          if (overlay.kind === 'selfie') burst.current.review = undefined;
+          void openCamera(overlay.kind);
+        }}
         onConfirm={() => confirm(overlay.kind, overlay.image)}
       />
     );
@@ -539,10 +672,31 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
         share={share('document')}
         onBack={back}
         doc={doc}
-        allowPassport={documentType !== 'cni'}
+        docs={docsFor(country)}
+        country={country}
+        flags={flags}
+        onCountry={countries.length > 1 ? () => show('country') : undefined}
+        passportOnly={!cardOf(country) && documentType !== 'passport'}
         training={training}
         onPick={setDoc}
         onContinue={() => show('prepare')}
+      />
+    );
+  } else if (page === 'country') {
+    body = (
+      <CountryPicker
+        share={share('document')}
+        onBack={back}
+        countries={countries}
+        current={country}
+        flags={flags}
+        onPick={(code) => {
+          setCountry(code);
+          // Keep the chosen document if the country offers it, else take its first.
+          const offered = docsFor(code);
+          if (!offered.includes(doc)) setDoc(offered[0] ?? 'passport');
+          void goBack();
+        }}
       />
     );
   } else if (page === 'prepare') {
@@ -551,6 +705,8 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
         share={share('prepare')}
         onBack={back}
         doc={doc}
+        country={documentType === 'passport' ? null : country}
+        flags={flags}
         onShoot={() => void openCamera('front')}
         onUpload={pickImage ? () => void fromGallery('front') : undefined}
       />
@@ -767,11 +923,23 @@ function Consent({
 }
 
 // ── 2. Which document ─────────────────────────────────────────────────────
+/** The card's description: what this country's card is called, and that both sides are photographed. */
+const CARD_SUB: Record<CardKind, Key> = {
+  ner: 'cniSub',
+  aes: 'cniSubAes',
+  ecowas: 'cniSubEcowas',
+  ghana: 'cniSubGhana',
+};
+
 function ChooseDocument({
   share,
   onBack,
   doc,
-  allowPassport,
+  docs,
+  country,
+  flags,
+  onCountry,
+  passportOnly,
   training,
   onPick,
   onContinue,
@@ -779,12 +947,21 @@ function ChooseDocument({
   share: number;
   onBack?: (() => void) | undefined;
   doc: Doc;
-  allowPassport: boolean;
+  /** The documents offered for the country, in order. */
+  docs: Doc[];
+  country: string;
+  flags: string | false;
+  /** Opens the country list; undefined when there is only one country. */
+  onCountry?: (() => void) | undefined;
+  /** The country's card is not read yet: say so. */
+  passportOnly: boolean;
   training: boolean;
   onPick: (d: Doc) => void;
   onContinue: () => void;
 }) {
-  const { palette, T } = useFlow();
+  const { palette, lang, T } = useFlow();
+  const card = cardOf(country);
+  const name = countryName(country, lang);
   const option = (dt: Doc, icon: string, title: Key, sub: Key) => {
     const on = doc === dt;
     return (
@@ -817,6 +994,26 @@ function ChooseDocument({
       </Pressable>
     );
   };
+  const countryRow = (
+    <>
+      <Flag code={country} base={flags} size={28} />
+      <Txt style={[w.optTitle, { flex: 1 }]} numberOfLines={1}>
+        {name}
+      </Txt>
+      {onCountry ? (
+        <Txt style={[w.change, { color: palette.acc }]}>
+          {T('countryChange')}
+        </Txt>
+      ) : null}
+    </>
+  );
+  const rowStyle = [
+    w.option,
+    {
+      backgroundColor: palette.surface,
+      borderRadius: palette.radius === 4 ? 4 : 14,
+    },
+  ];
   return (
     <Page
       share={share}
@@ -831,26 +1028,31 @@ function ChooseDocument({
       }
     >
       <Label>{T('countryLabel')}</Label>
-      <View
-        style={[
-          w.option,
-          {
-            backgroundColor: palette.surface,
-            borderRadius: palette.radius === 4 ? 4 : 14,
-          },
-        ]}
-      >
-        <Svg xml={NIGER_FLAG} palette={palette} width={30} height={20} />
-        <Txt style={[w.optTitle, { flex: 1 }]}>{T('niger')}</Txt>
-      </View>
+      {onCountry ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${T('countryLabel')} : ${name}. ${T('countryChange')}`}
+          onPress={onCountry}
+          style={({ pressed }) => [rowStyle, pressed && { opacity: 0.8 }]}
+        >
+          {countryRow}
+        </Pressable>
+      ) : (
+        <View style={rowStyle}>{countryRow}</View>
+      )}
       <Label>{T('typeLabel')}</Label>
       <View accessibilityRole="radiogroup" style={{ gap: 10 }}>
-        {option('cni', I.card, 'cni', 'cniSub')}
-        {option('cni_old', I.passport, 'cniOld', 'cniOldSub')}
-        {allowPassport
-          ? option('passport', I.passport, 'passport', 'passportSub')
-          : null}
+        {docs.map((dt) =>
+          dt === 'cni'
+            ? option('cni', I.card, 'cni', CARD_SUB[card ?? 'ner'])
+            : dt === 'cni_old'
+              ? option('cni_old', I.passport, 'cniOld', 'cniOldSub')
+              : option('passport', I.passport, 'passport', 'passportSub')
+        )}
       </View>
+      {passportOnly ? (
+        <Txt style={[w.note, { color: palette.mid }]}>{T('passportOnly')}</Txt>
+      ) : null}
     </Page>
   );
 }
@@ -860,16 +1062,21 @@ function Prepare({
   share,
   onBack,
   doc,
+  country,
+  flags,
   onShoot,
   onUpload,
 }: {
   share: number;
   onBack?: (() => void) | undefined;
   doc: Doc;
+  /** The country chosen; null when a passport was asked for and no country shown. */
+  country: string | null;
+  flags: string | false;
   onShoot: () => void;
   onUpload?: (() => void) | undefined;
 }) {
-  const { palette, T } = useFlow();
+  const { palette, lang, T } = useFlow();
   const passport = doc === 'passport';
   const old = doc === 'cni_old';
   const pill = (icon: ReactNode, label: string) => (
@@ -907,10 +1114,12 @@ function Prepare({
       }
     >
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 22 }}>
-        {pill(
-          <Svg xml={NIGER_FLAG} palette={palette} width={26} height={18} />,
-          T('niger')
-        )}
+        {country
+          ? pill(
+              <Flag code={country} base={flags} size={22} />,
+              countryName(country, lang)
+            )
+          : null}
         {pill(
           <Svg
             xml={passport || old ? I.passport : I.card}
@@ -924,7 +1133,8 @@ function Prepare({
       <Tips
         items={[
           [I.sun, 'tipLight'],
-          [I.flat, 'tipFlat'],
+          // A passport or the paper card folds and is held in the hand.
+          [I.flat, passport || old ? 'tipHold' : 'tipFlat'],
           [I.corners, 'tipCorners'],
           [I.sparkle, 'tipGlare'],
         ]}
@@ -965,12 +1175,15 @@ function Review({
   image,
   share,
   precheck,
+  moved,
   onRetake,
   onConfirm,
 }: {
   kind: Kind;
   image: ImageFile;
   share: number;
+  /** The selfie came with the head-turn challenge. */
+  moved: boolean;
   precheck:
     ((side: 'front' | 'back') => Promise<PrecheckIssue | 'ok' | null>) | null;
   onRetake: () => void;
@@ -998,6 +1211,7 @@ function Review({
       ? [
           [I.check, 'chkFace'],
           [I.check, 'chkAlone'],
+          ...(moved ? [[I.check, 'chkMoved'] as [string, Key]] : []),
         ]
       : [
           [I.check, 'chkSharp'],
@@ -1089,7 +1303,7 @@ function Sending({
   retrying,
 }: {
   progress: number;
-  retrying: boolean;
+  retrying: 'busy' | 'network' | null;
 }) {
   const { palette, T } = useFlow();
   const sent = progress >= 1;
@@ -1153,7 +1367,7 @@ function Sending({
         {row('analyse', sent ? 'now' : 'todo')}
       </View>
       {retrying ? (
-        <Txt style={[w.note, { color: palette.warn }]}>{T('network')}</Txt>
+        <Txt style={[w.note, { color: palette.warn }]}>{T(retrying)}</Txt>
       ) : null}
     </Page>
   );
@@ -1341,4 +1555,5 @@ const w = StyleSheet.create({
   },
   todoText: { fontSize: 16, fontWeight: '600' },
   note: { marginTop: 18, fontSize: 15, textAlign: 'center' },
+  change: { fontSize: 15, fontWeight: '600' },
 });

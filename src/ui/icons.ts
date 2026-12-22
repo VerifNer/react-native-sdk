@@ -69,9 +69,6 @@ export const I = {
   ),
 };
 
-export const NIGER_FLAG =
-  '<svg viewBox="0 0 24 16" aria-hidden="true"><rect width="24" height="16" rx="2" fill="#fff"/><path d="M0 2a2 2 0 0 1 2-2h20a2 2 0 0 1 2 2v3.33H0z" fill="#E05206"/><path d="M0 10.67h24V14a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2z" fill="#0DB02B"/><circle cx="12" cy="8" r="1.9" fill="#E05206"/><rect x=".25" y=".25" width="23.5" height="15.5" rx="1.75" fill="none" stroke="rgba(0,0,0,.12)" stroke-width=".5"/></svg>';
-
 /** The brand kit's symbol: the spiral follows the text colour, the dot stays blue. */
 export const MARK =
   '<svg viewBox="8 6.5 32 35.5" aria-hidden="true"><path d="M33 26A9 9 0 0 1 15 26A12.5 12.5 0 0 1 40 26A16 16 0 0 1 8 26A19.5 19.5 0 0 1 27.5 6.5A2 2 0 0 1 27.5 10.5A15.5 15.5 0 0 0 12 26A12 12 0 0 0 36 26A8.5 8.5 0 0 0 19 26A5 5 0 0 0 29 26A2 2 0 0 1 33 26Z" fill="currentColor"/><path d="M22 25A2.5 2.5 0 1 0 27 25A2.5 2.5 0 1 0 22 25Z" fill="var(--vn-acc)"/></svg>';
