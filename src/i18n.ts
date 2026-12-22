@@ -166,6 +166,22 @@ const S = {
     'Your face is sharp and well lit',
   ],
   chkAlone: ['Vous êtes seul sur la photo', 'You are alone in the photo'],
+  chkMoved: ['Vous avez suivi la flèche', 'You followed the arrow'],
+  // Liveness: after the selfie, the head turns the API checks against it
+  liveIntro: [
+    'Maintenant, suivez la flèche en gardant le visage dans l’ovale',
+    'Now follow the arrow, keeping your face in the oval',
+  ],
+  liveLeft: [
+    'Tournez lentement la tête vers votre gauche',
+    'Slowly turn your head to your left',
+  ],
+  liveRight: [
+    'Tournez lentement la tête vers votre droite',
+    'Slowly turn your head to your right',
+  ],
+  liveUp: ['Levez lentement la tête', 'Slowly lift your head'],
+  liveDone: ['Merci, c’est tout', 'Thank you, that is all'],
   retake: ['Reprendre', 'Retake'],
   confirm: ['Valider', 'Confirm'],
   pcChecking: ['Vérification de la photo…', 'Checking the photo…'],

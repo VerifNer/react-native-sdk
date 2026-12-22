@@ -48,6 +48,7 @@ import {
   type ScreenKey,
   type Step,
 } from '../core/flow';
+import type { LivenessBurst } from '../core/liveness';
 import { failureFor, precheckMessage, type Failure } from '../core/outcome';
 import { discarder, Scratch, type RemoveFile } from '../files';
 import { palette as makePalette } from '../core/theme';
@@ -100,6 +101,14 @@ export interface VerifNerFlowProps {
   autoCapture?: boolean;
   /** Check each document photo with VerifNer's vision model and say what to fix before confirming. Advice only. Default true. */
   precheck?: boolean;
+  /**
+   * After the selfie, ask the person to turn their head left and right in a
+   * random order and send the small frames taken meanwhile, so the API adds
+   * its liveness check (a printed photo or a screen cannot follow). About six
+   * seconds. Default true; needs the selfie and a camera adapter with
+   * `takeSnapshot`.
+   */
+  liveness?: boolean;
   /**
    * After the document photos, read the document's chip over NFC and send it
    * with them. Only when the app was built with the NFC reader (docs/nfc.md)
@@ -154,6 +163,7 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
     showVerdict = false,
     autoCapture = false,
     precheck = true,
+    liveness = true,
     nfc = false,
     pickImage,
   } = props;
@@ -187,8 +197,14 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
   const dropShots = useCallback(() => {
     for (const f of Object.values(shots.current)) scratch.drop(f?.uri);
     shots.current = {};
+    burst.current = {};
   }, [scratch]);
   const chip = useRef<ChipData | null>(null);
+  /** The liveness frames of the selfie under review, then of the one confirmed. */
+  const burst = useRef<{
+    review?: LivenessBurst | undefined;
+    kept?: LivenessBurst | undefined;
+  }>({});
   // The chip step shows only when the phone can read one right now.
   const [chipReady, setChipReady] = useState(false);
   useEffect(() => {
@@ -350,7 +366,13 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
     if (!front) return fail(failureFor('unreadable'));
     try {
       const out = await client.verify(
-        { front, back, selfie: face, chip: chip.current ?? undefined },
+        {
+          front,
+          back,
+          selfie: face,
+          chip: chip.current ?? undefined,
+          liveness: face ? burst.current.kept : undefined,
+        },
         {
           onProgress: (f) => {
             if (!alive.current) return;
@@ -381,6 +403,7 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
       const old = shots.current[kind];
       if (old && old.uri !== image.uri) scratch.drop(old.uri);
       shots.current[kind] = image;
+      if (kind === 'selfie') burst.current.kept = burst.current.review;
       const n = nextAfter(kind, doc, selfie, chipReady);
       if (n === 'send') void send();
       else show(n);
@@ -470,14 +493,16 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
         kind={overlay.kind}
         doc={overlay.kind === 'back' ? 'cni' : doc}
         autoCapture={autoCapture}
+        liveness={liveness && overlay.kind === 'selfie'}
         onGallery={
           pickImage && overlay.kind !== 'selfie'
             ? () => void fromGallery(overlay.kind)
             : undefined
         }
         onBack={() => setOverlay(null)}
-        onCaptured={(image) => {
+        onCaptured={(image, frames) => {
           scratch.keep(image.uri);
+          if (overlay.kind === 'selfie') burst.current.review = frames;
           setOverlay({ name: 'review', kind: overlay.kind, image });
         }}
         onError={(code) => fail(failureFor(code))}
@@ -489,6 +514,7 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
         key={overlay.image.uri}
         kind={overlay.kind}
         image={overlay.image}
+        moved={overlay.kind === 'selfie' && !!burst.current.review}
         share={share(overlay.kind === 'selfie' ? 'selfie' : overlay.kind)}
         precheck={
           precheck && overlay.kind !== 'selfie'
@@ -497,6 +523,7 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
         }
         onRetake={() => {
           scratch.drop(overlay.image.uri);
+          if (overlay.kind === 'selfie') burst.current.review = undefined;
           void openCamera(overlay.kind);
         }}
         onConfirm={() => confirm(overlay.kind, overlay.image)}
@@ -1001,12 +1028,15 @@ function Review({
   image,
   share,
   precheck,
+  moved,
   onRetake,
   onConfirm,
 }: {
   kind: Kind;
   image: ImageFile;
   share: number;
+  /** The selfie came with the head-turn challenge. */
+  moved: boolean;
   precheck:
     ((side: 'front' | 'back') => Promise<PrecheckIssue | 'ok' | null>) | null;
   onRetake: () => void;
@@ -1034,6 +1064,7 @@ function Review({
       ? [
           [I.check, 'chkFace'],
           [I.check, 'chkAlone'],
+          ...(moved ? [[I.check, 'chkMoved'] as [string, Key]] : []),
         ]
       : [
           [I.check, 'chkSharp'],

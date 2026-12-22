@@ -66,6 +66,36 @@ export async function prepareUpload(
   }
 }
 
+/** Long edge of a liveness frame, as in @verifner/web. */
+export const LIVENESS_EDGE = 320;
+
+/**
+ * A liveness frame from a preview snapshot: the whole frame at 320 px, JPEG,
+ * base64. Null when it cannot be made. Both files are deleted at once.
+ */
+export async function livenessFrame(
+  frame: ImageFile,
+  discard: Discard = () => {}
+): Promise<string | null> {
+  try {
+    const r = await ImageEditor.cropImage(frame.uri, {
+      offset: { x: 0, y: 0 },
+      size: { width: frame.width, height: frame.height },
+      displaySize: fitWithin(whole(frame), LIVENESS_EDGE),
+      resizeMode: 'stretch',
+      quality: 0.7,
+      format: 'jpeg',
+      includeBase64: true,
+    });
+    discard(r.uri);
+    return r.base64 ?? null;
+  } catch {
+    return null;
+  } finally {
+    discard(frame.uri);
+  }
+}
+
 /**
  * Score a preview frame: the guide's region for a document, the oval's for a
  * selfie, at probe size. Null when the frame cannot be read; the caller then

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Liveness, as in `@verifner/web`: after the selfie the camera stays open,
+  an arrow asks the person to turn their head left and right in a random
+  order (`liveness.ts` copied from the web SDK: 2.2 s a direction, a frame
+  every 450 ms, 12 at most), and the 320 px frames go up with the selfie as
+  the `liveness` field (only with three frames or more), so the API adds its
+  `liveness` check. On by default; `liveness={false}` turns it off. The
+  review screen adds « Vous avez suivi la flèche ». `verify` takes
+  `liveness` for headless use. Android's snapshots copy the mirrored
+  front-camera preview (`ImageFile.mirrored`), so their directions are sent
+  swapped to match what the frames show.
 - `removeFile`: the flow deletes every photo it writes to the app's cache
   (camera shots, the quality gate's snapshots, the tries of a compression,
   the uploads) as soon as it is done with it: snapshots right after they are

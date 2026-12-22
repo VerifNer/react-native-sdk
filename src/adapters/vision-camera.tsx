@@ -59,10 +59,15 @@ const VisionCameraView = forwardRef<CameraHandle, CameraViewProps>(
         },
         async takeSnapshot() {
           const p = await camera.current!.takeSnapshot({ quality: 70 });
-          return displayed(fileUri(p.path), p);
+          const shot = await displayed(fileUri(p.path), p);
+          // Android copies the preview, which mirrors the front camera; the
+          // photos are saved unmirrored (isMirrored={false}).
+          return Platform.OS === 'android' && facing === 'front'
+            ? { ...shot, mirrored: true }
+            : shot;
         },
       }),
-      []
+      [facing]
     );
 
     // The device list can arrive a moment after mount; only a lasting absence is an error.

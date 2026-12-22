@@ -253,6 +253,37 @@ test('verify() retries 5xx and dropped connections, then succeeds', async () => 
   assert.deepEqual(fields(x.sent[0]!.form), ['front']);
 });
 
+test('verify() sends the liveness burst with a selfie and at least three frames', async () => {
+  const x = fakeXhr([
+    { status: 201, body: result },
+    { status: 201, body: result },
+    { status: 201, body: result },
+  ]);
+  const client = createClient({ ...base, xhr: x.factory });
+  const burst = {
+    challenge: ['left', 'right'] as const,
+    frames: ['a', 'b', 'c'],
+  };
+  await client.verify({
+    front: 'file:///f.jpg',
+    selfie: 'file:///s.jpg',
+    liveness: { challenge: [...burst.challenge], frames: burst.frames },
+  });
+  assert.deepEqual(fields(x.sent[0]!.form), ['front', 'selfie', 'liveness']);
+  // Too few frames, or no selfie to measure them against: left out.
+  await client.verify({
+    front: 'file:///f.jpg',
+    selfie: 'file:///s.jpg',
+    liveness: { challenge: ['left', 'right'], frames: ['a', 'b'] },
+  });
+  assert.deepEqual(fields(x.sent[1]!.form), ['front', 'selfie']);
+  await client.verify({
+    front: 'file:///f.jpg',
+    liveness: { challenge: ['left', 'right'], frames: burst.frames },
+  });
+  assert.deepEqual(fields(x.sent[2]!.form), ['front']);
+});
+
 test('verify() waits out a busy service (503) and says so', async () => {
   const x = fakeXhr([
     { status: 503, body: { error: { code: 'service_busy', message: 'busy' } } },

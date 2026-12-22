@@ -20,6 +20,7 @@ import type {
 import { nextStep, type RetryReason } from '../core/retry';
 import { checkMrzKey, type MrzKey } from '../nfc/mrzKey';
 import type { ChipData } from '../nfc/reader';
+import { MIN_FRAMES, type LivenessBurst } from '../core/liveness';
 
 export interface ClientOptions {
   /** Origin of the VerifNer API, e.g. https://api.verifner.com */
@@ -38,6 +39,12 @@ export type UploadFiles = {
   selfie?: ImageFile | string | undefined;
   /** The document's chip, read over NFC (`readChip`): sent as the `chip` field. */
   chip?: ChipData | undefined;
+  /**
+   * The head-turn challenge after the selfie and the frames taken meanwhile:
+   * sent as the `liveness` field when there is a selfie and at least three
+   * frames, so the API adds its liveness check.
+   */
+  liveness?: LivenessBurst | undefined;
 };
 
 export interface UploadOptions {
@@ -185,6 +192,12 @@ export function createClient(o: ClientOptions): Client {
           JSON.stringify({ sod, dg1, ...(dg2 ? { dg2 } : {}) })
         );
       }
+      if (
+        files.selfie &&
+        files.liveness &&
+        files.liveness.frames.length >= MIN_FRAMES
+      )
+        form.append('liveness', JSON.stringify(files.liveness));
       const xhr = newXhr();
       xhr.open('POST', `${base}/verify`);
       xhr.timeout = u.timeoutMs ?? 60_000;
