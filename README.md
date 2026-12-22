@@ -320,6 +320,7 @@ sessions made, with its error code.
 | `autoCapture` | boolean | `false` | Document photos take themselves once sharp and steady. By default the person taps a shutter that lights up when the view is right |
 | `precheck` | boolean | `true` | On "Vérifiez la photo", VerifNer's vision model says what to fix (wrong side, cut off, glare…). Advice only, never blocking |
 | `liveness` | boolean | `true` | After the selfie, the person turns their head left and right in a random order (about 6 s) while the camera takes small frames, sent with the selfie for the API's liveness check: a printed photo or a screen cannot follow. Needs the selfie and a camera adapter with `takeSnapshot` |
+| `faceModel` | string \| `false` | cdn.verifner.com | Where the selfie's face detector loads its cascade (about 240 KB, once): the camera then asks for one face, near enough, centred in the oval. `false` keeps only the sharpness and light checks; a cascade that cannot load just drops the face checks |
 | `nfc` | boolean | `false` | After the document photos, read the document's chip over NFC and send it with them. Needs the native reader turned on ([docs/nfc.md](docs/nfc.md)); the step only shows when the phone can read a chip, and the person can skip it |
 | `showVerdict` | boolean | `false` | Show the verdict (verified, in review, not confirmed), never its reasons. By default: "Vérification envoyée" |
 | `pickImage` | `() => Promise<ImageFile \| null>` | | Offer the gallery for document photos (never the selfie) |

@@ -51,6 +51,20 @@ export {
   type Guide,
 } from './core/guides';
 export { t, type Lang } from './i18n';
+export {
+  DEFAULT_FACE_MODEL_URL,
+  faceProblem,
+  loadFaceFinder,
+  type FaceFinder,
+  type FaceProblem,
+} from './core/face';
+export {
+  pickChallenge,
+  Burst,
+  type Direction,
+  type LivenessBurst,
+} from './core/liveness';
+export type { RemoveFile } from './files';
 export { checkMrzKey, mrzKeyFromMrz, type MrzKey } from './nfc/mrzKey';
 export {
   nfcAvailability,

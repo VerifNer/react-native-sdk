@@ -48,6 +48,7 @@ import {
   type ScreenKey,
   type Step,
 } from '../core/flow';
+import { DEFAULT_FACE_MODEL_URL } from '../core/face';
 import type { LivenessBurst } from '../core/liveness';
 import { failureFor, precheckMessage, type Failure } from '../core/outcome';
 import { discarder, Scratch, type RemoveFile } from '../files';
@@ -110,6 +111,13 @@ export interface VerifNerFlowProps {
    */
   liveness?: boolean;
   /**
+   * Where the selfie's face detector loads its cascade (about 240 KB, once):
+   * the camera then asks for one face, near enough and centred in the oval.
+   * Default cdn.verifner.com; `false` keeps only the sharpness and light
+   * checks. A cascade that cannot load just drops the face checks.
+   */
+  faceModel?: string | false;
+  /**
    * After the document photos, read the document's chip over NFC and send it
    * with them. Only when the app was built with the NFC reader (docs/nfc.md)
    * and the phone has NFC turned on; otherwise the step does not show. The
@@ -164,6 +172,7 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
     autoCapture = false,
     precheck = true,
     liveness = true,
+    faceModel = DEFAULT_FACE_MODEL_URL,
     nfc = false,
     pickImage,
   } = props;
@@ -494,6 +503,7 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
         doc={overlay.kind === 'back' ? 'cni' : doc}
         autoCapture={autoCapture}
         liveness={liveness && overlay.kind === 'selfie'}
+        faceModel={faceModel}
         onGallery={
           pickImage && overlay.kind !== 'selfie'
             ? () => void fromGallery(overlay.kind)

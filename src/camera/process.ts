@@ -7,11 +7,13 @@ import type { ImageFile } from '../api/types';
 import {
   cropRegion,
   fitWithin,
+  visibleRegion,
   type Guide,
   type Rect,
   type Size,
 } from '../core/guides';
 import { base64ToBytes, jpegToGray } from '../core/pixels';
+import { faceProblem, type FaceFinder, type FaceProblem } from '../core/face';
 import { assess, type FrameQuality } from '../core/quality';
 import type { Discard } from '../files';
 
@@ -101,11 +103,58 @@ export async function livenessFrame(
  * selfie, at probe size. Null when the frame cannot be read; the caller then
  * treats the frame as unknown, never as bad.
  */
+/** Width of the frame the face detector scans, as in @verifner/web. */
+export const FACE_PROBE_WIDTH = 180;
+
+/**
+ * The faces in what the person sees (the whole stage, at 180 px wide), and
+ * what to fix about them, given the oval guide; null: one face, well placed.
+ * Undefined when the frame cannot be read. Never deletes `frame`.
+ */
+export async function probeFace(
+  frame: ImageFile,
+  stage: Size,
+  guide: Guide,
+  finder: FaceFinder,
+  discard: Discard = () => {}
+): Promise<FaceProblem | null | undefined> {
+  try {
+    const region = visibleRegion(stage, frame);
+    const width = Math.min(FACE_PROBE_WIDTH, region.width);
+    const height = Math.max(
+      8,
+      Math.round((width * region.height) / region.width)
+    );
+    const r = await ImageEditor.cropImage(frame.uri, {
+      offset: { x: region.x, y: region.y },
+      size: { width: region.width, height: region.height },
+      displaySize: { width, height },
+      resizeMode: 'stretch',
+      quality: 0.9,
+      format: 'jpeg',
+      includeBase64: true,
+    });
+    discard(r.uri);
+    if (!r.base64) return undefined;
+    const g = jpegToGray(base64ToBytes(r.base64));
+    // The oval's span is a share of the stage width, as in the frame scanned.
+    return faceProblem(
+      finder.detect(g.gray, g.width, g.height),
+      g.width,
+      g.height,
+      guide
+    );
+  } catch {
+    return undefined;
+  }
+}
+
 export async function probeQuality(
   frame: ImageFile,
   stage: Size,
   guide: Guide,
-  discard: Discard = () => {}
+  discard: Discard = () => {},
+  keepFrame = false
 ): Promise<FrameQuality | null> {
   try {
     const region = cropRegion(stage, frame, guide, 0);
@@ -129,7 +178,7 @@ export async function probeQuality(
   } catch {
     return null;
   } finally {
-    // The snapshot is only ever read here.
-    discard(frame.uri);
+    // The snapshot is only ever read here (or by probeFace before this).
+    if (!keepFrame) discard(frame.uri);
   }
 }

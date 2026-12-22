@@ -27,7 +27,17 @@ import {
 import { Stability } from '../core/quality';
 import type { Key } from '../i18n';
 import type { CameraAdapter, CameraHandle } from '../camera/types';
-import { livenessFrame, prepareUpload, probeQuality } from '../camera/process';
+import {
+  livenessFrame,
+  prepareUpload,
+  probeFace,
+  probeQuality,
+} from '../camera/process';
+import {
+  loadFaceFinder,
+  type FaceFinder,
+  type FaceProblem,
+} from '../core/face';
 import { I } from './icons';
 import { IconButton, Txt, useFlow } from './kit';
 import { Svg } from './Svg';
@@ -46,6 +56,8 @@ interface Props {
   autoCapture: boolean;
   /** After the selfie, the head-turn challenge (needs `takeSnapshot`). */
   liveness: boolean;
+  /** The face detector's cascade for the selfie, or false for none. */
+  faceModel: string | false;
   /** Offer the gallery (documents only). */
   onGallery?: (() => void) | undefined;
   onBack: () => void;
@@ -78,6 +90,7 @@ export function CameraScreen({
   doc,
   autoCapture,
   liveness,
+  faceModel,
   onGallery,
   onBack,
   onCaptured,
@@ -237,6 +250,20 @@ export function CameraScreen({
     return () => clearTimeout(t);
   }, [ready]);
 
+  // The selfie's face checks, once the detector has loaded; without it they are skipped.
+  const faces = useRef<FaceFinder | null>(null);
+  useEffect(() => {
+    faces.current = null;
+    if (kind !== 'selfie' || faceModel === false) return;
+    let on = true;
+    void loadFaceFinder(faceModel).then((f) => {
+      if (on) faces.current = f;
+    });
+    return () => {
+      on = false;
+    };
+  }, [kind, faceModel]);
+
   // The live gate: snapshot, crop to the guide, score, repeat.
   useEffect(() => {
     if (!ready) return;
@@ -255,8 +282,12 @@ export function CameraScreen({
         const st = stageRef.current;
         if (st) {
           let q = null;
+          let face: FaceProblem | null | undefined;
           try {
             const shot = await handle.takeSnapshot!();
+            const finder = faces.current;
+            if (finder)
+              face = await probeFace(shot, st, guide, finder, discard);
             q = await probeQuality(shot, st, guide, discard);
           } catch {
             q = null;
@@ -271,9 +302,11 @@ export function CameraScreen({
             }
           } else {
             failures = 0;
-            const steady = stability.push(q);
+            // In the dark the detector sees nothing: light comes first.
+            const problem: Key | null =
+              q.problem === 'dark' ? 'dark' : (face ?? q.problem);
+            const steady = stability.push({ problem });
             const streak = stability.count;
-            const problem = q.problem;
             setFrame(problem === null ? 'good' : 'bad');
             const isReady = problem === null && (steady || streak >= 2);
             setLit(isReady);

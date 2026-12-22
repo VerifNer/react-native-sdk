@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Face checks on the selfie, as in `@verifner/web`: the web SDK's pico.js
+  port (`core/face.ts`) scans what the person sees at 180 px and asks for one
+  face, near enough and centred in the oval (« Rapprochez-vous un peu »…).
+  The cascade loads once from cdn.verifner.com; `faceModel` points
+  elsewhere or, with `false`, turns the checks off. If it cannot load, the
+  selfie keeps the sharpness and light checks alone.
 - Liveness, as in `@verifner/web`: after the selfie the camera stays open,
   an arrow asks the person to turn their head left and right in a random
   order (`liveness.ts` copied from the web SDK: 2.2 s a direction, a frame
