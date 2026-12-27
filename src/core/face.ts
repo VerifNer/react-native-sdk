@@ -18,8 +18,6 @@ export const BUILTIN_FACE_MODEL = 'builtin';
 
 /** The same cascade on cdn.verifner.com, as @verifner/web loads it. */
 export const FACE_MODEL_URL = 'https://cdn.verifner.com/models/facefinder';
-/** @deprecated The cascade now ships in the package: use `BUILTIN_FACE_MODEL`, or `FACE_MODEL_URL` for the download. */
-export const DEFAULT_FACE_MODEL_URL = FACE_MODEL_URL;
 
 /** How long a download may take before the selfie goes on without face checks. */
 export const FACE_MODEL_TIMEOUT_MS = 10_000;

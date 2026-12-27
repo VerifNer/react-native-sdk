@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
-import { createClient, NetworkError, PRECHECK_TIMEOUT_MS } from '../api/client';
+import {
+  createClient,
+  NetworkError,
+  PRECHECK_TIMEOUT_MS,
+  VerifNerApiError,
+} from '../api/client';
 
 const base = {
   apiUrl: 'https://api.example.com/',
@@ -155,8 +160,10 @@ test('session() surfaces the API error code, and a dropped connection as Network
   });
   await assert.rejects(
     bad.session(),
-    (e: Error & { code?: string; status?: number }) =>
-      e.code === 'unauthorized' && e.status === 401
+    (e) =>
+      e instanceof VerifNerApiError &&
+      e.code === 'unauthorized' &&
+      e.status === 401
   );
   const down = createClient({
     ...base,
@@ -639,4 +646,39 @@ test('verify() keeps waiting once everything is sent: "sent" may only mean buffe
     { timeoutMs: 60, maxUploadMs: 2000, attempts: 1 }
   );
   assert.deepEqual(out, { ok: true, result });
+});
+
+test('verify() stops a running upload when its signal aborts, and tries no more', async () => {
+  let fake: Fake | null = null;
+  const x = fakeXhr([{ drive: (f) => (fake = f) }]);
+  const ctl = new AbortController();
+  const out = createClient({ ...base, xhr: x.factory }).verify(
+    { front: 'file:///f.jpg' },
+    { signal: ctl.signal }
+  );
+  await new Promise((r) => setImmediate(r));
+  ctl.abort();
+  await assert.rejects(out, (e: Error) => e.name === 'AbortError');
+  assert.equal(fake!.aborted, true);
+  assert.equal(x.sent.length, 1);
+});
+
+test('verify() gives up between retries when aborted, and sends nothing once aborted', async () => {
+  const x = fakeXhr(['network', { status: 201, body: result }]);
+  const ctl = new AbortController();
+  const out = createClient({ ...base, xhr: x.factory }).verify(
+    { front: 'file:///f.jpg' },
+    { signal: ctl.signal, retryDelayMs: 10_000, onRetry: () => ctl.abort() }
+  );
+  await assert.rejects(out, (e: Error) => e.name === 'AbortError');
+  assert.equal(x.sent.length, 1, 'no second try');
+  const none = fakeXhr([]);
+  await assert.rejects(
+    createClient({ ...base, xhr: none.factory }).verify(
+      { front: 'file:///f.jpg' },
+      { signal: ctl.signal }
+    ),
+    (e: Error) => e.name === 'AbortError'
+  );
+  assert.equal(none.sent.length, 0);
 });

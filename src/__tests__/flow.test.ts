@@ -63,18 +63,18 @@ test('after each photo', () => {
 });
 
 test('the chip step sits after the document photos, and never for the paper CNI', () => {
-  const base = { showWelcome: false, selfie: true, chip: true };
+  const chipOn = { showWelcome: false, selfie: true, chip: true };
   assert.deepEqual(
-    path({ ...base, documentType: 'passport', doc: 'passport' }),
+    path({ ...chipOn, documentType: 'passport', doc: 'passport' }),
     ['prepare', 'front', 'chip', 'selfiePrep', 'selfie', 'sending']
   );
   assert.ok(
-    path({ ...base, doc: 'cni' })
+    path({ ...chipOn, doc: 'cni' })
       .join()
       .includes('flip,back,chip')
   );
-  assert.ok(!path({ ...base, doc: 'cni_old' }).includes('chip'));
-  assert.ok(!path({ ...base, chip: false, doc: 'cni' }).includes('chip'));
+  assert.ok(!path({ ...chipOn, doc: 'cni_old' }).includes('chip'));
+  assert.ok(!path({ ...chipOn, chip: false, doc: 'cni' }).includes('chip'));
 });
 
 test('a confirmed document photo leads to the chip step when it is on', () => {

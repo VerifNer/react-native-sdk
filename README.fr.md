@@ -443,8 +443,12 @@ encore attendre dans les tampons du téléphone ; `responseTimeoutMs` fixe une
 attente plus courte de la réponse si vous en voulez une. Si un
 nouvel essai trouve la session déjà terminée, l'essai d'avant est passé et
 seule sa réponse s'est perdue : `verify` renvoie `{ ok: true, result: null }`.
-`prepareUpload(image, { stage, guide })` recadre, redimensionne et compresse
-une photo comme le fait le parcours.
+Passez `signal` (un `AbortSignal`) pour arrêter un envoi et ses nouveaux
+essais : `verify` échoue alors avec une `AbortError`. `session()` lève
+`VerifNerApiError` (`code`, `status`) sur une erreur de l'API et
+`NetworkError` quand l'API est injoignable. Envoyez des JPEG d'environ
+1600 px sur le grand côté : le parcours recadre et compresse ses propres
+photos de la même façon.
 
 ## Une autre bibliothèque de caméra
 

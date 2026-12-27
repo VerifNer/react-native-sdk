@@ -28,12 +28,13 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { createClient, NetworkError } from '../api/client';
+import { createClient, NetworkError, VerifNerApiError } from '../api/client';
 import type {
   Branding,
   ImageFile,
   PrecheckIssue,
   VerificationResult,
+  VerifNerErrorCode,
 } from '../api/types';
 import type { CameraAdapter } from '../camera/types';
 import { precheckCopy, prepareUpload } from '../camera/process';
@@ -98,17 +99,35 @@ import {
 import { Svg } from './Svg';
 
 export interface VerifNerFlowProps {
+  /**
+   * The session your server opened (`POST /v1/sessions`), `ses_…`. The flow
+   * reads it once: for another session, mount a new flow, e.g. with
+   * `key={sessionId}`.
+   */
   sessionId: string;
+  /** The session's client token (`vn_ct_…`), never your secret key. */
   clientToken: string;
   /** Origin of the VerifNer API, e.g. https://api.verifner.com */
   apiUrl: string;
   /** The camera library, e.g. `visionCamera` from `@verifner/react-native/vision-camera`. */
   camera: CameraAdapter;
+  /**
+   * The language shown first. The person can switch between French and
+   * English in the flow; a new value from the app switches it too.
+   * @defaultValue `'fr'`
+   */
   lang?: Lang;
   /** Skip the document picker. */
   documentType?: DocumentType;
-  /** Ask for a selfie (default true). */
+  /**
+   * Ask for a selfie, compared with the document's portrait.
+   * @defaultValue `true`
+   */
   selfie?: boolean;
+  /**
+   * `'auto'` follows the phone's setting.
+   * @defaultValue `'auto'`
+   */
   theme?: 'light' | 'dark' | 'auto';
   /** A font family registered in the app; the system font otherwise. Shorthand for `appearance.fonts.regular`. */
   fontFamily?: string;
@@ -193,11 +212,17 @@ export interface VerifNerFlowProps {
    * way (webhook, `GET /v1/sessions/:id`).
    */
   onComplete?: (result: VerificationResult | null) => void;
-  onError?: (error: { code: string; message: string }) => void;
+  /**
+   * An error screen was shown: `code` says why (see the README's error
+   * table), `message` is what the person read. The flow stays mounted and
+   * offers what can be done next.
+   */
+  onError?: (error: { code: VerifNerErrorCode; message: string }) => void;
   /** Fires on each step change, for analytics. */
   onStep?: (step: Step) => void;
   /** Leave the flow: shows a close button on the last screen and on errors, and handles Android's back on the first screen. */
   onExit?: () => void;
+  /** The flow fills its parent (`flex: 1`); this adds to that. */
   style?: StyleProp<ViewStyle>;
 }
 
@@ -242,6 +267,9 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
   const systemDark = useColorScheme() === 'dark';
 
   const [lang, setLang] = useState<Lang>(props.lang ?? 'fr');
+  useEffect(() => {
+    if (props.lang) setLang(props.lang);
+  }, [props.lang]);
   // The console's branding, sent with the session (Entreprise).
   const [brand, setBrand] = useState<Branding | null>(null);
   const [mode, setMode] = useState<'live' | 'test' | null>(null);
@@ -289,6 +317,14 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
   const removeFile = useRef(props.removeFile);
   removeFile.current = props.removeFile;
   const discard = useMemo(() => liveDiscarder(() => removeFile.current), []);
+  useEffect(() => {
+    if (__DEV__ && !props.removeFile)
+      console.warn(
+        '[VerifNer] No removeFile prop: photos of the document and the face stay in the app cache. See the removeFile prop in the README.'
+      );
+    // Once, at mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   /** The photos waiting to be sent, deleted once sent or abandoned. */
   const scratch = useMemo(() => new Scratch(discard), [discard]);
   useEffect(() => () => scratch.clear(), [scratch]);
@@ -320,6 +356,15 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
   }, [policy]);
   const chipReady = wantsChipStep(policy, nfcState);
   const alive = useRef(true);
+  /** The upload in progress, stopped if the flow goes away. */
+  const upload = useRef<AbortController | null>(null);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      upload.current?.abort();
+    };
+  }, []);
 
   // The latest callbacks, without making every handler depend on them.
   const cb = useRef(props);
@@ -388,6 +433,9 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
     },
     [T]
   );
+  // Read by the session check, which must not run again on a language switch.
+  const failLatest = useRef(fail);
+  failLatest.current = fail;
 
   // ── The session check ─────────────────────────────────────────────────
   const preflight = useCallback(async () => {
@@ -403,21 +451,25 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
             cur === 'welcome' ? firstScreen(documentType) : cur
           );
       }
-      if (sess.status !== 'pending') fail(failureFor(`session_${sess.status}`));
+      if (sess.status !== 'pending')
+        failLatest.current(failureFor(`session_${sess.status}`));
     } catch (e) {
       if (!alive.current) return;
       if (e instanceof NetworkError)
-        fail({ ...failureFor('network'), retry: 'session' });
-      else fail(failureFor('session_invalid'));
+        failLatest.current({ ...failureFor('network'), retry: 'session' });
+      else
+        failLatest.current(
+          failureFor(
+            e instanceof VerifNerApiError && e.code.startsWith('session_')
+              ? e.code
+              : 'session_invalid'
+          )
+        );
     }
-  }, [client, documentType, fail]);
+  }, [client, documentType]);
 
   useEffect(() => {
-    alive.current = true;
     void preflight();
-    return () => {
-      alive.current = false;
-    };
   }, [preflight]);
 
   // ── Steps reported to the app ─────────────────────────────────────────
@@ -507,12 +559,19 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
   const [progress, setProgress] = useState(0);
   const [retrying, setRetrying] = useState<'busy' | 'network' | null>(null);
   const send = useCallback(async () => {
+    // A double tap, or Retry while a send is on its way, starts nothing more.
+    if (upload.current) return;
+    const ctl = new AbortController();
+    upload.current = ctl;
     history.current = [];
     setProgress(0);
     setRetrying(null);
     setOverlay({ name: 'sending' });
     const { front, back, selfie: face } = shots.current;
-    if (!front) return fail(failureFor('unreadable'));
+    if (!front) {
+      upload.current = null;
+      return fail(failureFor('unreadable'));
+    }
     try {
       const out = await client.verify(
         {
@@ -529,6 +588,7 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
             if (f >= 1) setRetrying(null);
           },
           onRetry: (_, reason) => alive.current && setRetrying(reason),
+          signal: ctl.signal,
         }
       );
       if (!alive.current) return;
@@ -543,7 +603,9 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
       if (f.retry !== 'send') dropShots();
       fail(f);
     } catch {
-      if (alive.current) fail(failureFor('network'));
+      if (alive.current && !ctl.signal.aborted) fail(failureFor('network'));
+    } finally {
+      if (upload.current === ctl) upload.current = null;
     }
   }, [client, fail, dropShots]);
 

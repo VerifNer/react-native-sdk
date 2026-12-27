@@ -1,10 +1,26 @@
 // @verifner/react-native: guided document and selfie capture for the
 // VerifNer verification API, the React Native counterpart of @verifner/web.
+//
+// Everything exported here is the supported API. The rest of the package
+// (quality gates, crop geometry, copy, face detector) is internal and may
+// change in any release.
+
+// The flow
 export { VerifNerFlow, type VerifNerFlowProps } from './ui/VerifNerFlow';
+export type { DocumentType, NfcPolicy, Step } from './core/flow';
+export type {
+  Appearance,
+  AppearanceColors,
+  AppearanceFonts,
+} from './core/theme';
+export type { Lang } from './i18n';
+export type { RemoveFile } from './files';
+
+// The API client, for use without the flow
 export {
   createClient,
   NetworkError,
-  PRECHECK_TIMEOUT_MS,
+  VerifNerApiError,
   type Client,
   type ClientOptions,
   type PrecheckOptions,
@@ -12,6 +28,8 @@ export {
   type UploadOptions,
   type VerifyOutcome,
 } from './api/client';
+export type { RetryReason } from './core/retry';
+export type { LivenessBurst, Direction } from './core/liveness';
 export type {
   ApiError,
   Branding,
@@ -20,69 +38,18 @@ export type {
   PrecheckIssue,
   Verdict,
   VerificationResult,
+  VerifNerErrorCode,
 } from './api/types';
+
+// Camera adapters, for a camera library other than vision-camera
 export type {
   CameraAdapter,
   CameraHandle,
   CameraViewProps,
   Facing,
 } from './camera/types';
-export {
-  prepareUpload,
-  probeQuality,
-  MAX_EDGE,
-  TARGET_BYTES,
-} from './camera/process';
-export type { DocumentType, NfcPolicy, Step } from './core/flow';
-export type {
-  Appearance,
-  AppearanceColors,
-  AppearanceFonts,
-} from './core/theme';
-export {
-  assess,
-  sharpness,
-  glare,
-  brightness,
-  toGray,
-  Stability,
-  QUALITY,
-  type FrameQuality,
-} from './core/quality';
-export {
-  GUIDES,
-  CROP_MARGIN,
-  cropRegion,
-  guideRect,
-  type Guide,
-} from './core/guides';
-export { t, type Lang } from './i18n';
-export {
-  BUILTIN_FACE_MODEL,
-  DEFAULT_FACE_MODEL_URL,
-  FACE_MODEL_URL,
-  faceProblem,
-  loadFaceFinder,
-  type FaceFinder,
-  type FaceProblem,
-} from './core/face';
-export {
-  pickChallenge,
-  Burst,
-  type Direction,
-  type LivenessBurst,
-} from './core/liveness';
-export type { RemoveFile } from './files';
-export {
-  COUNTRY_CODES,
-  allowedCountries,
-  cardOf,
-  countryName,
-  countryOf,
-  searchCountries,
-  type Country,
-} from './core/countries';
-export { DEFAULT_FLAGS_URL } from './ui/Country';
+
+// NFC chip reading (docs/nfc.md)
 export { checkMrzKey, mrzKeyFromMrz, type MrzKey } from './nfc/mrzKey';
 export {
   nfcAvailability,
@@ -97,4 +64,4 @@ export {
   type NfcAvailability,
 } from './nfc/reader';
 
-export const version = '0.1.0-alpha.1';
+export { version } from './version';
