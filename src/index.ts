@@ -33,7 +33,7 @@ export {
   MAX_EDGE,
   TARGET_BYTES,
 } from './camera/process';
-export type { DocumentType, Step } from './core/flow';
+export type { DocumentType, NfcPolicy, Step } from './core/flow';
 export type {
   Appearance,
   AppearanceColors,

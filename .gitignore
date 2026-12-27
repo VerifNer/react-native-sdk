@@ -3,3 +3,6 @@ lib/
 *.tgz
 .DS_Store
 coverage/
+android/build/
+android/.cxx/
+android/.gradle/

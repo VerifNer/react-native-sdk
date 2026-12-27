@@ -342,7 +342,7 @@ votre clé et vos sessions, avec son code d'erreur.
 | `country` | string | Niger | Le pays du document choisi au départ, alpha-3 (`'SEN'`) ou alpha-2 |
 | `countries` | string[] | tous les pays | Les pays proposés. Le passeport est proposé pour chacun, la carte d'identité seulement là où VerifNer la lit (Niger, Mali, Burkina Faso, Sénégal, Côte d'Ivoire, Ghana). Avec un seul pays, le choix n'est pas affiché |
 | `flags` | string \| `false` | cdn.verifner.com | Adresse des drapeaux ronds (`<url>/sn.svg`), ou `false` pour le code du pays dans un disque |
-| `nfc` | boolean | `false` | Après les photos du document, lit sa puce en NFC et l'envoie avec elles. Demande d'activer le lecteur natif ([docs/nfc.md](docs/nfc.md)) ; l'étape n'apparaît que si le téléphone peut lire une puce, et la personne peut la passer |
+| `nfc` | `boolean \| 'off' \| 'optional' \| 'required'` | `'off'` | Après les photos du document, lit sa puce en NFC et l'envoie avec elles. `true` vaut `'optional'`. Demande d'activer le lecteur natif ([docs/nfc.md](docs/nfc.md)). Voir [Lecture de la puce NFC](#lecture-de-la-puce-nfc-facultatif) |
 | `showVerdict` | boolean | `false` | Affiche le verdict (vérifié, en revue, non confirmé), jamais ses raisons. Par défaut : « Vérification envoyée » |
 | `pickImage` | `() => Promise<ImageFile \| null>` | | Propose la galerie pour les photos du document (jamais pour le selfie) |
 | `removeFile` | `(uri: string) => unknown` | | Supprime un fichier local. Vivement recommandé : le parcours écrit des photos du document et du visage dans le cache de l'application (prises de vue, images du contrôle de qualité, envois) et supprime chacune dès qu'il n'en a plus besoin. Une ligne avec votre bibliothèque de fichiers, par exemple `(uri) => RNFS.unlink(uri.replace('file://', ''))` ou, avec `expo-file-system`, `(uri) => new File(uri).delete()` |
@@ -472,14 +472,31 @@ données, signée par l'État émetteur. Une fois le lecteur NFC activé, ajoute
 une propriété :
 
 ```tsx
-<VerifNerFlow {...} nfc />
+<VerifNerFlow {...} nfc="optional" />   // ou nfc="required"
 ```
 
 Après les photos du document, le parcours demande alors à la personne de
 poser le téléphone sur le document, lit la puce et l'envoie avec les photos ;
-l'API vérifie la signature de l'État. L'étape n'apparaît que sur un téléphone
-capable de lire une puce, jamais pour la CNI papier, et la personne peut la
-passer.
+l'API vérifie la signature de l'État. Jamais pour la CNI papier, qui n'a pas
+de puce. Le parcours interroge le téléphone lui-même : on ne demande jamais à
+la personne s'il a le NFC.
+
+| Téléphone | `'optional'` (ou `true`) | `'required'` |
+|---|---|---|
+| NFC activé | étape de la puce ; la personne peut continuer sans | étape de la puce, sans contournement |
+| NFC désactivé (Android) | « Activez le NFC », un bouton vers les réglages ; l'étape reprend seule une fois le NFC activé ; ou continuer sans | pareil, sans continuer sans |
+| Pas de lecteur NFC | pas d'étape de la puce : photos seules | « Ce téléphone ne peut pas lire la puce », avec un bouton Fermer si `onExit` est fourni |
+
+L'étape dit où le téléphone lit (au milieu du dos sur Android, en haut d'un
+iPhone) et où est la puce (la couverture d'un passeport, le centre de la
+carte). Après trois lectures ratées, continuer sans la puce devient le bouton
+principal (`'optional'`), ou un conseil invite à glisser le téléphone ou à
+retirer sa coque (`'required'`). Une puce qui refuse la clé rouvre la clé pour
+vérification.
+
+Le choix de la personne n'est pas la décision : avec `'optional'`, votre
+serveur ou une règle Flux décide de ce que vaut une vérification sans
+`chip_authenticity`.
 
 Le lecteur est le seul code natif du paquet, et il est **désactivé par
 défaut** : il n'est compilé que si l'application le demande. Son activation
