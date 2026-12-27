@@ -70,6 +70,11 @@ export interface UploadOptions {
   busyWaitMs?: number;
 }
 
+export interface PrecheckOptions {
+  /** Called when the answer is given up after `PRECHECK_TIMEOUT_MS`: the link is slow. */
+  onTimeout?: () => void;
+}
+
 export type VerifyOutcome =
   /**
    * `result` is null when the photos went through but the answer was lost: a
@@ -115,7 +120,8 @@ export interface Client {
   precheck(
     image: ImageFile | string,
     document: 'cni' | 'cni_old' | 'passport',
-    side: 'front' | 'back'
+    side: 'front' | 'back',
+    o?: PrecheckOptions
   ): Promise<PrecheckIssue | 'ok' | null>;
   verify(files: UploadFiles, o?: UploadOptions): Promise<VerifyOutcome>;
   /**
@@ -165,7 +171,8 @@ export function createClient(o: ClientOptions): Client {
   async function precheck(
     image: ImageFile | string,
     document: 'cni' | 'cni_old' | 'passport',
-    side: 'front' | 'back'
+    side: 'front' | 'back',
+    po: PrecheckOptions = {}
   ): Promise<PrecheckIssue | 'ok' | null> {
     const form = new FormData();
     form.append('image', filePart(image, side));
@@ -189,6 +196,7 @@ export function createClient(o: ClientOptions): Client {
         ? (body.issue as PrecheckIssue)
         : null;
     } catch {
+      if (ctrl.signal.aborted) po.onTimeout?.();
       return null;
     } finally {
       clearTimeout(timer);

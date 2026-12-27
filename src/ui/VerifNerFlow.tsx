@@ -431,15 +431,23 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
   );
 
   // ── The photo check ───────────────────────────────────────────────────
-  // Advice only. It gets a 1024 px copy: what the API gives the model anyway.
+  // Advice only. It gets a 1024 px copy (what the API gives the model anyway),
+  // and once one check has timed out the link is known to be slow: the next
+  // ones are skipped rather than slow down the upload that matters.
+  const slowLink = useRef(false);
   const checkPhoto = useCallback(
     async (
       image: ImageFile,
       side: 'front' | 'back'
     ): Promise<PrecheckIssue | 'ok' | null> => {
+      if (slowLink.current) return null;
       const copy = await precheckCopy(image);
       try {
-        return await client.precheck(copy ?? image, doc, side);
+        return await client.precheck(copy ?? image, doc, side, {
+          onTimeout: () => {
+            slowLink.current = true;
+          },
+        });
       } finally {
         if (copy) discard(copy.uri);
       }

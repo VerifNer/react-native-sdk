@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createClient, NetworkError } from '../api/client';
+import { createClient, NetworkError, PRECHECK_TIMEOUT_MS } from '../api/client';
 
 const base = {
   apiUrl: 'https://api.example.com/',
@@ -585,4 +585,40 @@ test('verify() takes "session completed" after a lost answer as sent', async () 
     { ...quick, busyWaitMs: 1 }
   );
   assert.equal(afterBusy.ok, false);
+});
+
+test('precheck() says when it gave up on a slow link', async () => {
+  jest.useFakeTimers();
+  try {
+    const stalled = createClient({
+      ...base,
+      fetch: ((_: unknown, init?: RequestInit) =>
+        new Promise((_res, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(new Error('aborted'))
+          );
+        })) as unknown as typeof fetch,
+    });
+    let timedOut = 0;
+    const p = stalled.precheck('file:///f.jpg', 'cni', 'front', {
+      onTimeout: () => timedOut++,
+    });
+    jest.advanceTimersByTime(PRECHECK_TIMEOUT_MS);
+    assert.equal(await p, null);
+    assert.equal(timedOut, 1);
+    // Any other failure is not a slow link.
+    const broken = createClient({
+      ...base,
+      fetch: (() => Promise.reject(new Error('offline'))) as typeof fetch,
+    });
+    assert.equal(
+      await broken.precheck('file:///f.jpg', 'cni', 'front', {
+        onTimeout: () => timedOut++,
+      }),
+      null
+    );
+    assert.equal(timedOut, 1);
+  } finally {
+    jest.useRealTimers();
+  }
 });

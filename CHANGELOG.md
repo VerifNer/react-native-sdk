@@ -8,6 +8,10 @@
   third as much. On a link at about 8 KB/s the full photo (about 206 KB)
   took 33 s, long after its answer was given up at 7 s, and overlapped the
   real upload. The copy is deleted once sent.
+- Once a photo check has been given up after 7 s, the flow skips the next
+  ones (the back of a card): the link is slow, and the upload that matters
+  gets the bandwidth. `client.precheck` takes `{ onTimeout }` to tell a
+  timeout from other failures.
 - Uploads no longer have a fixed 60 s limit, which a slow connection could
   reach while still sending (56 s for one side, a selfie and liveness at about
   13 KB/s). A try is now given up when it sends nothing for 30 s
