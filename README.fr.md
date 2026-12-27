@@ -457,6 +457,7 @@ import { launchImageLibrary } from 'react-native-image-picker';
 | `service_busy` | VerifNer est surchargé (503) ; le SDK a déjà attendu environ 30 s | Un bouton pour renvoyer (les mêmes photos) |
 | `business_verification_required` | La vérification de l'organisation n'est pas terminée (mode live) | Réessayer plus tard |
 | `unauthorized` | Le jeton client ne correspond pas à la session | Recommencer : ouvrez une nouvelle session |
+| `insecure_api_url` | Une version de production a reçu un `apiUrl` en `http://` ; rien n'a été envoyé | Utilisez l'adresse en `https://` (`http://` ne marche qu'en développement) |
 | `http_<statut>` | Toute autre erreur de l'API sans code propre | Un bouton pour renvoyer |
 
 `code` est typé `VerifNerErrorCode` ; de nouveaux codes peuvent s'ajouter,

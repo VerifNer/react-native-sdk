@@ -23,7 +23,11 @@ import type { ChipData } from '../nfc/reader';
 import { MIN_FRAMES, type LivenessBurst } from '../core/liveness';
 
 export interface ClientOptions {
-  /** Origin of the VerifNer API, e.g. https://api.verifner.com */
+  /**
+   * Origin of the VerifNer API, e.g. https://api.verifner.com. A release
+   * build accepts `https://` only; `http://` works in development builds
+   * (`__DEV__`), for a local API.
+   */
   apiUrl: string;
   sessionId: string;
   clientToken: string;
@@ -165,8 +169,41 @@ const filePart = (f: ImageFile | string, name: string) =>
     type: 'image/jpeg',
   }) as unknown as Blob;
 
+/**
+ * Why `url` may not carry photos, or null when it may. Photos of a document
+ * and a face, and the client token, never travel unencrypted: a release build
+ * talks to the API over HTTPS only. A development build may use `http://`,
+ * for a local API on the computer or the network.
+ */
+export function insecureApiUrl(url: string, dev: boolean): string | null {
+  if (/^https:\/\//i.test(url)) return null;
+  if (dev && /^http:\/\//i.test(url)) return null;
+  return dev
+    ? 'apiUrl must start with https:// or http://'
+    : 'apiUrl must start with https:// in a release build';
+}
+
+const isDev = () =>
+  typeof __DEV__ !== 'undefined' && (__DEV__ as boolean) === true;
+
 export function createClient(o: ClientOptions): Client {
   const api = o.apiUrl.replace(/\/$/, '');
+  const refused = insecureApiUrl(api, isDev());
+  if (refused) {
+    // Every call fails the same way and nothing is sent: the flow shows its
+    // session error, `onError` and headless callers get `insecure_api_url`.
+    const err = () => new VerifNerApiError('insecure_api_url', 0, refused);
+    return {
+      session: () => Promise.reject(err()),
+      verify: async () => ({
+        ok: false,
+        status: 0,
+        error: { code: 'insecure_api_url', message: refused },
+      }),
+      precheck: async () => null,
+      mrzKey: async () => null,
+    };
+  }
   const base = `${api}/v1/sessions/${encodeURIComponent(o.sessionId)}`;
   const auth = `Bearer ${o.clientToken}`;
   const doFetch = o.fetch ?? fetch;

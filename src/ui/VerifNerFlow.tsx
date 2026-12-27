@@ -460,7 +460,8 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
       else
         failLatest.current(
           failureFor(
-            e instanceof VerifNerApiError && e.code.startsWith('session_')
+            e instanceof VerifNerApiError &&
+              (e.code.startsWith('session_') || e.code === 'insecure_api_url')
               ? e.code
               : 'session_invalid'
           )

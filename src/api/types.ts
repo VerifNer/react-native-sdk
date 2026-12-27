@@ -76,6 +76,7 @@ export type VerifNerErrorCode =
   | 'session_completed'
   | 'session_invalid'
   | 'unauthorized'
+  | 'insecure_api_url'
   | 'service_busy'
   | 'insufficient_balance'
   | 'business_verification_required'
