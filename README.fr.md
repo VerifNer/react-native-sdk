@@ -391,7 +391,11 @@ if (out.ok) out.result.verdict; else out.error.code;
 ```
 
 `verify` réessaie sur les réponses 5xx et les connexions coupées (1 s, 2 s ;
-trois essais en tout) et ne réessaie jamais sur une 4xx.
+trois essais en tout) et ne réessaie jamais sur une 4xx. Il n'a pas de durée
+limite fixe, car une connexion lente peut mettre plusieurs minutes et arriver
+quand même : un essai est abandonné quand il n'envoie plus rien pendant 30 s
+(`timeoutMs`), quand la réponse n'est pas venue 60 s après le dernier octet
+(`responseTimeoutMs`), ou après 5 minutes en tout (`maxUploadMs`).
 `prepareUpload(image, { stage, guide })` recadre, redimensionne et compresse
 une photo comme le fait le parcours.
 

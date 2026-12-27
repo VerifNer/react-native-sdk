@@ -19,8 +19,30 @@ const json = (status: number, body: unknown) =>
   });
 
 /** A scripted XMLHttpRequest: each send answers with the next step. */
+type Fake = {
+  upload: {
+    onprogress:
+      | null
+      | ((e: {
+          lengthComputable: boolean;
+          loaded: number;
+          total: number;
+        }) => void);
+  };
+  onload: null | (() => void);
+  status: number;
+  responseText: string;
+  aborted: boolean;
+};
+
 function fakeXhr(
-  steps: ({ status: number; body: unknown } | 'network' | 'timeout')[]
+  steps: (
+    | { status: number; body: unknown }
+    | 'network'
+    | 'timeout'
+    /** The test drives this request itself: progress, answer, or nothing. */
+    | { drive: (x: Fake) => void }
+  )[]
 ) {
   const sent: {
     url: string;
@@ -42,6 +64,10 @@ function fakeXhr(
       onerror: null as null | (() => void),
       ontimeout: null as null | (() => void),
       timeout: 0,
+      aborted: false,
+      abort() {
+        x.aborted = true;
+      },
       status: 0,
       responseText: '',
       url: '',
@@ -56,6 +82,8 @@ function fakeXhr(
         sent.push({ url: x.url, headers: x.headers, form });
         const step = steps.shift();
         setImmediate(() => {
+          if (step && typeof step === 'object' && 'drive' in step)
+            return step.drive(x as unknown as Fake);
           if (step === 'network') return x.onerror?.();
           if (step === 'timeout') return x.ontimeout?.();
           if (!step) throw new Error('unexpected request');
@@ -425,5 +453,99 @@ test('mrzKey() asks the API for the chip key and answers null on anything else',
       })
     ),
     null
+  );
+});
+
+const progress = (x: Fake, loaded: number, total = 100) =>
+  x.upload.onprogress?.({ lengthComputable: true, loaded, total });
+const answer = (x: Fake, status: number, body: unknown) => {
+  x.status = status;
+  x.responseText = JSON.stringify(body);
+  x.onload?.();
+};
+const quick = {
+  timeoutMs: 60,
+  responseTimeoutMs: 80,
+  maxUploadMs: 2000,
+  retryDelayMs: 1,
+};
+
+test('verify() lets a slow upload finish as long as it keeps moving', async () => {
+  const x = fakeXhr([
+    {
+      drive: (f) => {
+        // 12 steps 30 ms apart: 360 ms in all, six times the stall delay.
+        let n = 0;
+        const t = setInterval(() => {
+          n += 1;
+          progress(f, n, 12);
+          if (n === 12) {
+            clearInterval(t);
+            setTimeout(() => answer(f, 201, result), 40);
+          }
+        }, 30);
+      },
+    },
+  ]);
+  const out = await createClient({ ...base, xhr: x.factory }).verify(
+    { front: 'file:///f.jpg' },
+    { ...quick, attempts: 1 }
+  );
+  assert.deepEqual(out, { ok: true, result });
+});
+
+test('verify() gives up on an upload that stops sending', async () => {
+  let fake: Fake | null = null;
+  const x = fakeXhr([
+    {
+      drive: (f) => {
+        fake = f;
+        progress(f, 10);
+      },
+    },
+  ]);
+  const t0 = Date.now();
+  await assert.rejects(
+    createClient({ ...base, xhr: x.factory }).verify(
+      { front: 'file:///f.jpg' },
+      { ...quick, attempts: 1 }
+    ),
+    NetworkError
+  );
+  assert.ok(Date.now() - t0 < 1000, 'the stall delay, not the cap');
+  assert.equal(fake!.aborted, true);
+});
+
+test('verify() waits for the answer once everything is sent, then gives up', async () => {
+  const x = fakeXhr([{ drive: (f) => progress(f, 100) }]);
+  const t0 = Date.now();
+  await assert.rejects(
+    createClient({ ...base, xhr: x.factory }).verify(
+      { front: 'file:///f.jpg' },
+      { ...quick, attempts: 1 }
+    ),
+    NetworkError
+  );
+  assert.ok(Date.now() - t0 >= 75, 'the answer delay, longer than the stall');
+});
+
+test('verify() never lets one try run past its cap', async () => {
+  const x = fakeXhr([
+    {
+      drive: (f) => {
+        let n = 0;
+        const t = setInterval(() => {
+          if (f.aborted) return clearInterval(t);
+          progress(f, ++n, 1_000_000);
+        }, 10);
+      },
+    },
+  ]);
+  await assert.rejects(
+    createClient({ ...base, xhr: x.factory }).verify(
+      { front: 'file:///f.jpg' },
+      { ...quick, maxUploadMs: 150, attempts: 1 }
+    ),
+    NetworkError
   );
 });

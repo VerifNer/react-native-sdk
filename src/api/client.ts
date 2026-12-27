@@ -55,7 +55,15 @@ export interface UploadOptions {
   attempts?: number;
   /** Total tries while the service answers 503 busy (default 6, about 30 s). */
   busyAttempts?: number;
+  /**
+   * How long the upload may send nothing before it is given up (default
+   * 30 s). A slow upload that keeps moving is never cut, whatever its length.
+   */
   timeoutMs?: number;
+  /** Once everything is sent, how long to wait for the answer (default 60 s). */
+  responseTimeoutMs?: number;
+  /** The most one try may take, sending and answer together (default 5 min). */
+  maxUploadMs?: number;
   /** First wait after a network failure, doubled each time (default 1000 ms). */
   retryDelayMs?: number;
   /** Wait after a 503, give or take 20 % (default 5000 ms). */
@@ -68,6 +76,13 @@ export type VerifyOutcome =
 
 /** The API gives its MRZ reader a few seconds; past this the person types the key. */
 export const MRZ_KEY_TIMEOUT_MS = 10_000;
+
+/** An upload that sends nothing for this long is given up. */
+export const UPLOAD_STALL_MS = 30_000;
+/** Once the photos are sent, the API's own work: the pipeline, a model call. */
+export const UPLOAD_RESPONSE_MS = 60_000;
+/** One try never takes longer than this, however slowly it moves. */
+export const UPLOAD_MAX_MS = 5 * 60_000;
 
 /** Past this the person has likely decided anyway; the answer would only distract. */
 export const PRECHECK_TIMEOUT_MS = 7000;
@@ -200,25 +215,56 @@ export function createClient(o: ClientOptions): Client {
         form.append('liveness', JSON.stringify(files.liveness));
       const xhr = newXhr();
       xhr.open('POST', `${base}/verify`);
-      xhr.timeout = u.timeoutMs ?? 60_000;
       xhr.setRequestHeader('authorization', auth);
-      if (xhr.upload) {
-        xhr.upload.onprogress = (e) => {
-          if (e.lengthComputable && e.total > 0)
-            u.onProgress?.(e.loaded / e.total);
-        };
-      }
-      xhr.onload = () => {
-        let body: unknown = null;
-        try {
-          body = xhr.responseText ? JSON.parse(xhr.responseText) : null;
-        } catch {
-          body = null;
-        }
-        resolve({ status: xhr.status, body });
+      // No fixed total: on a slow link a whole upload can take minutes and
+      // still be fine. Give up when nothing has been sent for `stall`, or
+      // when the answer is late once everything is sent, or past `max`.
+      xhr.timeout = 0;
+      const stall = u.timeoutMs ?? UPLOAD_STALL_MS;
+      const answer = u.responseTimeoutMs ?? UPLOAD_RESPONSE_MS;
+      let settled = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const settle = (then: () => void) => {
+        if (settled) return;
+        settled = true;
+        if (timer !== undefined) clearTimeout(timer);
+        clearTimeout(cap);
+        then();
       };
-      xhr.onerror = () => reject(new NetworkError());
-      xhr.ontimeout = () => reject(new NetworkError('timeout'));
+      const giveUp = () =>
+        settle(() => {
+          xhr.abort();
+          reject(new NetworkError('timeout'));
+        });
+      const arm = (ms: number) => {
+        if (settled) return;
+        if (timer !== undefined) clearTimeout(timer);
+        timer = setTimeout(giveUp, ms);
+      };
+      const cap = setTimeout(giveUp, u.maxUploadMs ?? UPLOAD_MAX_MS);
+      if (xhr.upload) {
+        arm(stall);
+        xhr.upload.onprogress = (e) => {
+          const known = e.lengthComputable && e.total > 0;
+          if (known) u.onProgress?.(e.loaded / e.total);
+          arm(known && e.loaded >= e.total ? answer : stall);
+        };
+      } else {
+        // No progress to watch: one deadline for the whole try, as before.
+        arm(Math.max(stall, answer));
+      }
+      xhr.onload = () =>
+        settle(() => {
+          let body: unknown = null;
+          try {
+            body = xhr.responseText ? JSON.parse(xhr.responseText) : null;
+          } catch {
+            body = null;
+          }
+          resolve({ status: xhr.status, body });
+        });
+      xhr.onerror = () => settle(() => reject(new NetworkError()));
+      xhr.ontimeout = giveUp;
       xhr.send(form);
     });
   }
@@ -248,6 +294,7 @@ export function createClient(o: ClientOptions): Client {
     if (last.status === 201 || last.status === 200)
       return { ok: true, result: last.body as VerificationResult };
     const err = (last.body as { error?: ApiError } | null)?.error;
+
     return {
       ok: false,
       status: last.status,

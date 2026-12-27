@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Uploads no longer have a fixed 60 s limit, which a slow connection could
+  reach while still sending (56 s for one side, a selfie and liveness at about
+  13 KB/s). A try is now given up when it sends nothing for 30 s
+  (`timeoutMs`, which used to be the total), when the answer has not come
+  60 s after the last byte (`responseTimeoutMs`), or past 5 minutes
+  (`maxUploadMs`).
 - The selfie's face detector ships in the package: on a slow connection the
   240 KB cascade took minutes to download (React Native's `fetch` resolves
   only once the whole body is in), so the face checks never came on.
