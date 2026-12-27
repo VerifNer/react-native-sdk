@@ -618,8 +618,7 @@ npm test            # Jest: quality gates, crop geometry, flow, client, pixels, 
 npm run build       # lib/module + lib/typescript (react-native-builder-bob)
 ```
 
-Until 0.1.0, `npm install @verifner/react-native` installs the newest alpha
-(the `next` tag says the same).
+Until 0.1.0, `npm install @verifner/react-native` installs the newest alpha.
 
 ## Licence
 

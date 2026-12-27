@@ -1,0 +1,79 @@
+name: Android
+
+# Compiles the native code: the example app with the NFC reader off (the
+# stub every app gets by default) and on (JMRTD). Runs when something that
+# reaches the Android build changes.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - 'src/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'example/**'
+      - '.github/workflows/android.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - 'src/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'example/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  example:
+    name: Example app, NFC ${{ matrix.nfc }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        nfc: [off, on]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Setup Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Install the example's dependencies
+        working-directory: example
+        run: npm ci
+
+      - name: Typecheck the example
+        working-directory: example
+        run: npm run typecheck
+
+      - name: Generate the Android project
+        working-directory: example
+        run: npx expo prebuild --platform android --no-install
+
+      # A debug build compiles every native module without bundling the
+      # JavaScript. The packaging rule is the one docs/nfc.md asks apps to add
+      # with the reader on.
+      - name: Build
+        working-directory: example/android
+        run: >
+          ./gradlew assembleDebug --no-daemon
+          -PreactNativeArchitectures=x86_64
+          -PverifnerNfcEnabled=${{ matrix.nfc == 'on' }}
+          -Pandroid.packagingOptions.excludes=META-INF/versions/9/OSGI-INF/MANIFEST.MF

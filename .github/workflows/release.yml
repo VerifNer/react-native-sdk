@@ -80,14 +80,10 @@ jobs:
 
   publish-npm:
     name: Publish to npm
-    # DISABLED until the npm trusted publisher is configured for
-    # @verifner/react-native (npmjs.com -> package -> Settings ->
-    # Trusted Publisher: GitHub Actions, repository
-    # VerifNer/react-native-sdk, workflow release.yml), then set the
-    # repository variable NPM_TRUSTED_PUBLISHING=true (Settings -> Secrets
-    # and variables -> Actions -> Variables). No token secrets involved -
-    # this replaces the interactive `npm publish` web-auth flow entirely,
-    # and publishes with provenance.
+    # npm trusted publishing (npmjs.com -> package -> Settings -> Trusted
+    # Publisher: GitHub Actions, this repository, workflow release.yml): no
+    # token, and every version is published with provenance. The repository
+    # variable NPM_TRUSTED_PUBLISHING=true turns this job on.
     if: vars.NPM_TRUSTED_PUBLISHING == 'true'
     needs: github-release
     runs-on: ubuntu-latest
@@ -102,6 +98,13 @@ jobs:
 
       - name: Setup
         uses: ./.github/actions/setup
+
+      # The same gates as CI, on the exact tree being published.
+      - name: Lint, typecheck and test
+        run: |
+          npm run lint
+          npm run typecheck
+          npm test -- --maxWorkers=2
 
       # Trusted publishing needs npm >= 11.5.1 (OIDC support). Pinned to the
       # npm 11 line: `npm@latest` is npm 12+, which requires a newer node
@@ -134,7 +137,9 @@ jobs:
               # `npm install` gets: it follows the newest prerelease, so it
               # never stays on an older, broken alpha. Within one line
               # (alpha.N, beta.N) sort -V orders prereleases correctly; a
-              # rerun of an older tag's workflow keeps `next`.
+              # rerun of an older tag's workflow keeps `next`. Trusted
+              # publishing can run `npm publish` only, not `npm dist-tag`,
+              # so one publish sets one tag: before 0.1.0, `next` is unused.
               STABLE=$(git tag -l 'v*' | grep -cE '^v[0-9]+\.[0-9]+\.[0-9]+(\+[0-9A-Za-z.-]+)?$' || true)
               NEWEST=$(git tag -l 'v*' | sed 's/^v//; s/+.*//' | sort -uV | tail -1)
               if [ "$STABLE" = "0" ] && [ "${VERSION%%+*}" = "$NEWEST" ]; then TAG_FLAG="--tag latest"; fi
