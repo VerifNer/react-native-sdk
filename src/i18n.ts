@@ -141,6 +141,12 @@ const S = {
     'Placez votre visage dans l’ovale',
     'Place your face in the oval',
   ],
+  // Under a document's frame: the frame stays with the screen, so the card is
+  // what turns (a phone held flat cannot tell how it is turned).
+  turnHint: [
+    'Tournez le téléphone ou la carte pour qu’elle remplisse le cadre',
+    'Turn the phone or the card so it fills the frame',
+  ],
   hold: ['Ne bougez plus…', 'Hold still…'],
   autoShot: [
     'Parfait, la photo se prend toute seule',

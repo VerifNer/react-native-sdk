@@ -6,6 +6,8 @@
   flat or tilted could come out turned and cut, losing the MRZ on the back.
   Photos now follow the screen (`outputOrientation="preview"`), so the crop
   is always what the frame showed.
+- Under a document's frame, a line asks to turn the phone or the card until
+  it fills the frame.
 - Fixed: with `removeFile` passed as an inline function, a re-render of the
   app deleted the photos waiting to be sent, and sending failed as « Pas de
   connexion ». The flow now reads `removeFile` when it deletes.
