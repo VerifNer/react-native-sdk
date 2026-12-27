@@ -457,6 +457,7 @@ import { launchImageLibrary } from 'react-native-image-picker';
 | `service_busy` | VerifNer est surchargé (503) ; le SDK a déjà attendu environ 30 s | Un bouton pour renvoyer (les mêmes photos) |
 | `business_verification_required` | La vérification de l'organisation n'est pas terminée (mode live) | Réessayer plus tard |
 | `unauthorized` | Le jeton client ne correspond pas à la session | Recommencer : ouvrez une nouvelle session |
+| `insecure_api_url` | Une version de production a reçu un `apiUrl` en `http://` ; rien n'a été envoyé | Utilisez l'adresse en `https://` (`http://` ne marche qu'en développement) |
 | `http_<statut>` | Toute autre erreur de l'API sans code propre | Un bouton pour renvoyer |
 
 `code` est typé `VerifNerErrorCode` ; de nouveaux codes peuvent s'ajouter,
@@ -591,6 +592,8 @@ de consentement renvoie à votre politique de confidentialité quand la
 personnalisation de la console en indique une. Ce que VerifNer conserve, et
 combien de temps, est décrit dans la
 [référence sur la conservation des données](https://docs.verifner.com/reference/data-retention).
+Comment le SDK se situe face à l'OWASP MASVS (MAS-L1), et ce qui reste à
+votre application : [docs/security/masvs.md](docs/security/masvs.md) (en anglais).
 
 ## Ce que le SDK fait pour vous
 

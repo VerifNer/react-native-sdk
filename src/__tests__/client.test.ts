@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   createClient,
+  insecureApiUrl,
   NetworkError,
   PRECHECK_TIMEOUT_MS,
   VerifNerApiError,
@@ -681,4 +682,47 @@ test('verify() gives up between retries when aborted, and sends nothing once abo
     (e: Error) => e.name === 'AbortError'
   );
   assert.equal(none.sent.length, 0);
+});
+
+test('a release build sends nothing to an http:// API', async () => {
+  const g = globalThis as { __DEV__?: boolean };
+  const was = g.__DEV__;
+  g.__DEV__ = false;
+  try {
+    let calls = 0;
+    const vn = createClient({
+      ...base,
+      apiUrl: 'http://api.example.com',
+      fetch: (async () => {
+        calls++;
+        return json(200, {});
+      }) as unknown as typeof fetch,
+      xhr: () => {
+        calls++;
+        throw new Error('no upload expected');
+      },
+    });
+    await assert.rejects(vn.session(), (e: unknown) => {
+      assert.ok(e instanceof VerifNerApiError);
+      assert.equal(e.code, 'insecure_api_url');
+      return true;
+    });
+    const out = await vn.verify({ front: 'file:///front.jpg' });
+    assert.equal(out.ok, false);
+    assert.equal(!out.ok && out.error.code, 'insecure_api_url');
+    assert.equal(await vn.precheck('file:///f.jpg', 'cni', 'front'), null);
+    assert.equal(await vn.mrzKey('file:///f.jpg'), null);
+    assert.equal(calls, 0);
+  } finally {
+    g.__DEV__ = was;
+  }
+});
+
+test('https is always accepted; http only in development', () => {
+  assert.equal(insecureApiUrl('https://api.verifner.com', false), null);
+  assert.equal(insecureApiUrl('HTTPS://api.verifner.com', false), null);
+  assert.equal(insecureApiUrl('http://192.168.1.20:8090', true), null);
+  assert.match(insecureApiUrl('http://api.verifner.com', false) ?? '', /https/);
+  assert.match(insecureApiUrl('ftp://x', true) ?? '', /https/);
+  assert.match(insecureApiUrl('api.verifner.com', false) ?? '', /https/);
 });

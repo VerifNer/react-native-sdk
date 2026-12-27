@@ -29,7 +29,12 @@ export function failureFor(code: string): Failure {
       text: 'errUnreadable',
       retry: 'retake',
     };
-  if (code.startsWith('session_') || code === 'unauthorized')
+  // insecure_api_url: an http:// apiUrl in a release build, nothing was sent.
+  if (
+    code.startsWith('session_') ||
+    code === 'unauthorized' ||
+    code === 'insecure_api_url'
+  )
     return { code, title: 'errExpiredTitle', text: 'errExpired', retry: null };
   // Still busy after about 30 s of waiting: the session is open, the photos kept.
   if (code === 'service_busy')

@@ -439,6 +439,7 @@ import { launchImageLibrary } from 'react-native-image-picker';
 | `service_busy` | VerifNer is overloaded (503); the SDK already waited about 30 s | A button to send again (the same photos) |
 | `business_verification_required` | The organisation's own verification is not finished (live mode) | Try later |
 | `unauthorized` | The client token does not match the session | Start again: open a new session |
+| `insecure_api_url` | A release build was given an `http://` `apiUrl`; nothing was sent | Use the `https://` address (`http://` works in development builds only) |
 | `http_<status>` | Any other API error without a code of its own | A button to send again |
 
 `code` is typed as `VerifNerErrorCode`; new codes may be added, so keep a
@@ -562,6 +563,8 @@ nothing unless you give it a URL. The consent line links to your privacy
 notice when the console's branding sets one.
 What VerifNer keeps, and for how long, is in the
 [data retention reference](https://docs.verifner.com/reference/data-retention).
+How the SDK stands against OWASP MASVS (MAS-L1), and what your app must do:
+[docs/security/masvs.md](docs/security/masvs.md).
 
 ## What the SDK does for you
 
