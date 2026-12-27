@@ -1,15 +1,28 @@
 /* eslint-disable no-bitwise -- the cascade is packed bits and fixed-point arithmetic */
-// Copied from @verifner/web (src/face.ts): keep the two identical.
+// Copied from @verifner/web (src/face.ts): keep the detection identical; only
+// the loading differs (the cascade ships in the package here).
 // Face detection for the selfie guide: is there exactly one face, big enough,
 // centred in the oval. A TypeScript port of pico.js by Nenad Markus (MIT,
 // https://github.com/nenadmarkus/picojs) with its `facefinder` cascade (MIT,
-// https://github.com/nenadmarkus/pico), served on cdn.verifner.com. About
-// 240 KB, pure JavaScript: it runs under Hermes as in a browser. If it cannot
-// load, the selfie falls back to the sharpness and light checks alone.
+// https://github.com/nenadmarkus/pico), about 240 KB, carried as base64 in
+// facefinder-data.ts (scripts/facefinder.mjs): a slow connection took minutes
+// to download it, so the face checks never came on. Pure JavaScript: it runs
+// under Hermes as in a browser. If it cannot load, the selfie falls back to
+// the sharpness and light checks alone.
 
-/** Where the cascade is served: cdn.verifner.com, as for @verifner/web. */
-export const DEFAULT_FACE_MODEL_URL =
-  'https://cdn.verifner.com/models/facefinder';
+import { FACEFINDER_BASE64 } from './facefinder-data';
+import { base64ToBytes } from './pixels';
+
+/** `faceModel`'s default: the cascade that ships in the package, no download. */
+export const BUILTIN_FACE_MODEL = 'builtin';
+
+/** The same cascade on cdn.verifner.com, as @verifner/web loads it. */
+export const FACE_MODEL_URL = 'https://cdn.verifner.com/models/facefinder';
+/** @deprecated The cascade now ships in the package: use `BUILTIN_FACE_MODEL`, or `FACE_MODEL_URL` for the download. */
+export const DEFAULT_FACE_MODEL_URL = FACE_MODEL_URL;
+
+/** How long a download may take before the selfie goes on without face checks. */
+export const FACE_MODEL_TIMEOUT_MS = 10_000;
 
 /** Rows, columns, size, score: pico's detection tuple. */
 export type Detection = [row: number, col: number, size: number, score: number];
@@ -208,33 +221,72 @@ export interface FaceFinder {
 
 const loads = new Map<string, Promise<FaceFinder | null>>();
 
-/** Loads the cascade once per URL; resolves null when it cannot, and the selfie goes on without it. */
-export function loadFaceFinder(url: string): Promise<FaceFinder | null> {
-  let p = loads.get(url);
-  if (!p) {
-    p = fetch(url)
-      .then((r) =>
-        r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))
-      )
-      .then((buf) => {
-        const classify = unpackCascade(new Uint8Array(buf));
-        const memory = new DetectionMemory(5);
-        return {
-          detect(gray: Uint8Array, width: number, height: number) {
-            const min = Math.round(Math.min(width, height) * 0.15);
-            const dets = runCascade(gray, height, width, classify, {
-              shiftfactor: 0.1,
-              minsize: min,
-              maxsize: Math.min(width, height),
-              scalefactor: 1.1,
-            });
-            // As in pico's own demo: merge the raw hits of the last frames, then cluster, then threshold.
-            return cluster(memory.push(dets), 0.2);
-          },
-        };
-      })
-      .catch(() => null);
-    loads.set(url, p);
+function finderFrom(bytes: Uint8Array): FaceFinder {
+  const classify = unpackCascade(bytes);
+  const memory = new DetectionMemory(5);
+  return {
+    detect(gray: Uint8Array, width: number, height: number) {
+      const min = Math.round(Math.min(width, height) * 0.15);
+      const dets = runCascade(gray, height, width, classify, {
+        shiftfactor: 0.1,
+        minsize: min,
+        maxsize: Math.min(width, height),
+        scalefactor: 1.1,
+      });
+      // As in pico's own demo: merge the raw hits of the last frames, then cluster, then threshold.
+      return cluster(memory.push(dets), 0.2);
+    },
+  };
+}
+
+/**
+ * The whole file, or a rejection after `ms`: React Native's fetch resolves only
+ * once the body is in, and on a weak connection that can be never.
+ */
+async function download(url: string, ms: number): Promise<Uint8Array> {
+  const ctrl =
+    typeof AbortController === 'function' ? new AbortController() : undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      ctrl?.abort();
+      reject(new Error('timeout'));
+    }, ms);
+  });
+  try {
+    return await Promise.race([
+      fetch(url, ctrl ? { signal: ctrl.signal } : undefined)
+        .then((r) =>
+          r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))
+        )
+        .then((buf) => new Uint8Array(buf)),
+      timeout,
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
   }
+}
+
+/**
+ * The detector: `BUILTIN_FACE_MODEL` unpacks the cascade in the package, a URL
+ * downloads one (within `timeoutMs`). Loaded once; resolves null when it
+ * cannot, and the selfie goes on without it. A failure is forgotten, so the
+ * next selfie tries again.
+ */
+export function loadFaceFinder(
+  model: string = BUILTIN_FACE_MODEL,
+  timeoutMs: number = FACE_MODEL_TIMEOUT_MS
+): Promise<FaceFinder | null> {
+  const known = loads.get(model);
+  if (known) return known;
+  const bytes =
+    model === BUILTIN_FACE_MODEL
+      ? Promise.resolve().then(() => base64ToBytes(FACEFINDER_BASE64))
+      : download(model, timeoutMs);
+  const p = bytes.then(finderFrom).catch(() => {
+    loads.delete(model);
+    return null;
+  });
+  loads.set(model, p);
   return p;
 }

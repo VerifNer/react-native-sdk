@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict';
 import {
+  BUILTIN_FACE_MODEL,
   cluster,
   DetectionMemory,
   faceProblem,
   FACE_SCORE,
+  loadFaceFinder,
+  unpackCascade,
   type Detection,
 } from '../core/face';
+import { FACEFINDER_BASE64 } from '../core/facefinder-data';
+import { base64ToBytes } from '../core/pixels';
 import { GUIDES, visibleRegion } from '../core/guides';
 
 const W = 180;
@@ -83,4 +88,55 @@ test('the face frame is what the person sees of a cover-fitted image', () => {
     visibleRegion({ width: 300, height: 400 }, { width: 960, height: 1280 }),
     { x: 0, y: 0, width: 960, height: 1280 }
   );
+});
+
+test('the cascade in the package unpacks and runs, with no download', async () => {
+  const bytes = base64ToBytes(FACEFINDER_BASE64);
+  assert.equal(bytes.byteLength, 239632);
+  assert.doesNotThrow(() => unpackCascade(bytes));
+  const fetchSpy = jest.spyOn(globalThis, 'fetch');
+  try {
+    const finder = await loadFaceFinder();
+    assert.ok(finder, 'the built-in detector loads');
+    assert.equal(await loadFaceFinder(BUILTIN_FACE_MODEL), finder, 'once');
+    // A flat grey frame holds no face.
+    assert.deepEqual(
+      finder.detect(new Uint8Array(180 * 240).fill(128), 180, 240),
+      []
+    );
+    assert.equal(fetchSpy.mock.calls.length, 0);
+  } finally {
+    fetchSpy.mockRestore();
+  }
+});
+
+test('a download that stalls gives up, and the next selfie tries again', async () => {
+  const url = 'https://example.test/stalled-facefinder';
+  const signals: (AbortSignal | undefined)[] = [];
+  const fetchMock = jest
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation((_input, init) => {
+      signals.push(init?.signal ?? undefined);
+      return new Promise<Response>(() => {});
+    });
+  try {
+    assert.equal(await loadFaceFinder(url, 20), null);
+    assert.equal(signals[0]?.aborted, true, 'the request is aborted');
+    assert.equal(await loadFaceFinder(url, 20), null);
+    assert.equal(fetchMock.mock.calls.length, 2, 'a failure is not kept');
+  } finally {
+    fetchMock.mockRestore();
+  }
+});
+
+test('a downloaded cascade is checked: a page served instead of the file gives null', async () => {
+  const url = 'https://example.test/not-a-cascade';
+  const fetchMock = jest
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValue(new Response('<html>not found</html>', { status: 200 }));
+  try {
+    assert.equal(await loadFaceFinder(url, 1000), null);
+  } finally {
+    fetchMock.mockRestore();
+  }
 });
