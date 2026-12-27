@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { discarder, Scratch } from '../files';
+import { discarder, liveDiscarder, Scratch } from '../files';
 
 test('without removeFile, discarding does nothing and never throws', () => {
   assert.doesNotThrow(() => discarder(undefined)('file:///a.jpg'));
@@ -26,4 +26,16 @@ test('the photos kept are deleted when dropped or cleared, once each', () => {
   scratch.clear();
   assert.deepEqual(removed, ['file:///front.jpg', 'file:///back.jpg']);
   assert.equal(scratch.size, 0);
+});
+
+test('a live discarder uses the removeFile of the moment, so an inline prop keeps the photos', () => {
+  const removed: string[] = [];
+  let current: ((u: string) => void) | undefined;
+  const d = liveDiscarder(() => current);
+  d('file:///before.jpg');
+  current = (u) => removed.push(`first:${u}`);
+  d('file:///a.jpg');
+  current = (u) => removed.push(`second:${u}`);
+  d('file:///b.jpg');
+  assert.deepEqual(removed, ['first:file:///a.jpg', 'second:file:///b.jpg']);
 });

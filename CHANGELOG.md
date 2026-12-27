@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed: with `removeFile` passed as an inline function, a re-render of the
+  app deleted the photos waiting to be sent, and sending failed as « Pas de
+  connexion ». The flow now reads `removeFile` when it deletes.
 - `appearance` puts the flow in the app's colours and fonts, on every plan:
   `colors` (accent, text on it, background, surface, border, three text
   tones), `darkColors` for the dark theme, and `fonts` by weight (`regular`,

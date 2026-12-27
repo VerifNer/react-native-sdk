@@ -59,7 +59,7 @@ import {
 import { BUILTIN_FACE_MODEL } from '../core/face';
 import type { LivenessBurst } from '../core/liveness';
 import { failureFor, precheckMessage, type Failure } from '../core/outcome';
-import { discarder, Scratch, type RemoveFile } from '../files';
+import { liveDiscarder, Scratch, type RemoveFile } from '../files';
 import {
   palette as makePalette,
   type Appearance,
@@ -273,10 +273,12 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   const history = useRef<PageScreen[]>([]);
   const shots = useRef<Partial<Record<Kind, ImageFile>>>({});
-  const discard = useMemo(
-    () => discarder(props.removeFile),
-    [props.removeFile]
-  );
+  // Read at deletion time: an inline `removeFile` is a new function on every
+  // render, and rebuilding the scratch on it deleted the photos before they
+  // were sent.
+  const removeFile = useRef(props.removeFile);
+  removeFile.current = props.removeFile;
+  const discard = useMemo(() => liveDiscarder(() => removeFile.current), []);
   /** The photos waiting to be sent, deleted once sent or abandoned. */
   const scratch = useMemo(() => new Scratch(discard), [discard]);
   useEffect(() => () => scratch.clear(), [scratch]);

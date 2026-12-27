@@ -28,6 +28,15 @@ export function discarder(remove: RemoveFile | undefined): Discard {
   };
 }
 
+/**
+ * A discarder that reads the app's `removeFile` when it deletes, not when it
+ * is made: an app that passes a new function on every render (an inline
+ * arrow) must not make the flow start over with its photos.
+ */
+export function liveDiscarder(current: () => RemoveFile | undefined): Discard {
+  return (uri) => discarder(current())(uri);
+}
+
 /** Files the flow made and still needs (the photos to upload), deleted together when they are done with. */
 export class Scratch {
   private readonly uris = new Set<string>();
