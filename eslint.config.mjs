@@ -23,6 +23,11 @@ export default defineConfig([
       'prettier/prettier': 'error',
       // Fire-and-forget promises are marked with `void`: that is the point.
       'no-void': 'off',
+      // The colours, radius and fonts come from the theme at render time (the
+      // app's appearance, the console's branding, light or dark), so those
+      // styles are built inline; what does not depend on them is in
+      // StyleSheet.create.
+      'react-native/no-inline-styles': 'off',
     },
   },
   {

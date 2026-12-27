@@ -109,8 +109,8 @@ that the changelog has a section for it, creates the GitHub Release from that
 section (pre-releases such as `0.1.0-alpha.0` never take the Latest badge),
 and publishes to npm through trusted publishing, with provenance:
 pre-releases under the `next` dist-tag, the highest stable version under
-`latest`. Until a stable version exists, the newest pre-release takes both
-`latest` and `next`, so a plain install never stays on an older alpha.
+`latest`. Until a stable version exists, the newest pre-release takes
+`latest` instead, so a plain install never stays on an older alpha.
 
 ### Scripts
 

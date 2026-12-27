@@ -654,7 +654,7 @@ npm run build       # lib/module + lib/typescript (react-native-builder-bob)
 ```
 
 Jusqu'à la 0.1.0, `npm install @verifner/react-native` installe la dernière
-alpha (l'étiquette `next` donne la même).
+alpha.
 
 ## Licence
 
