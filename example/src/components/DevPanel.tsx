@@ -1,5 +1,6 @@
 // What a developer wants to see during a demo: where the verification is,
 // what the server received, and a way to try each outcome.
+import type { NfcPolicy } from '@verifner/react-native';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -20,6 +21,8 @@ interface Props {
   log: LogEntry[];
   scenario: Scenario | null;
   onScenario: (s: Scenario | null) => void;
+  nfc: NfcPolicy;
+  onNfc: (n: NfcPolicy) => void;
   onReset: () => void;
 }
 
@@ -30,6 +33,12 @@ const SCENARIOS: { code: Scenario | null; label: string }[] = [
   { code: 'rejected', label: 'Refusée' },
   { code: 'expired', label: 'Pièce expirée' },
   { code: 'face_mismatch', label: 'Autre visage' },
+];
+
+const NFC: { code: NfcPolicy; label: string }[] = [
+  { code: 'off', label: 'Désactivée' },
+  { code: 'optional', label: 'Optionnelle' },
+  { code: 'required', label: 'Obligatoire' },
 ];
 
 const ACTOR = {
@@ -130,14 +139,9 @@ export function DevPanel(p: Props) {
                   accessibilityRole="radio"
                   accessibilityState={{ selected: on }}
                   onPress={() => p.onScenario(sc.code)}
-                  style={[
-                    s.chip,
-                    on && { backgroundColor: C.accent, borderColor: C.accent },
-                  ]}
+                  style={[s.chip, on && s.chipOn]}
                 >
-                  <T style={[s.chipText, on && { color: C.onAccent }]}>
-                    {sc.label}
-                  </T>
+                  <T style={[s.chipText, on && s.chipTextOn]}>{sc.label}</T>
                 </Pressable>
               );
             })}
@@ -146,6 +150,31 @@ export function DevPanel(p: Props) {
             {p.scenario
               ? 'Clé de test : n’importe quelle photo suffit, le verdict est fixé par le scénario.'
               : 'Les photos sont vraiment analysées. Utilisez un spécimen, jamais la pièce d’une vraie personne.'}
+          </T>
+
+          <T style={s.label}>Lecture de la puce (NFC)</T>
+          <View style={s.chips}>
+            {NFC.map((n) => {
+              const on = p.nfc === n.code;
+              return (
+                <Pressable
+                  key={n.code}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: on }}
+                  onPress={() => p.onNfc(n.code)}
+                  style={[s.chip, on && s.chipOn]}
+                >
+                  <T style={[s.chipText, on && s.chipTextOn]}>{n.label}</T>
+                </Pressable>
+              );
+            })}
+          </View>
+          <T style={s.hint}>
+            {p.nfc === 'required'
+              ? 'Pas de puce, pas de vérification : un téléphone sans NFC s’arrête.'
+              : p.nfc === 'optional'
+                ? 'Passeport et carte biométrique : la puce est lue si le téléphone peut, sinon on continue sans.'
+                : 'Photos seulement.'}
           </T>
 
           <T style={s.label}>Ce qui s’est passé</T>
@@ -303,7 +332,9 @@ const s = StyleSheet.create({
     minHeight: 36,
     justifyContent: 'center',
   },
+  chipOn: { backgroundColor: C.accent, borderColor: C.accent },
   chipText: { fontSize: 13, fontFamily: F.medium },
+  chipTextOn: { color: C.onAccent },
   hint: { fontSize: 12, color: C.soft, lineHeight: 17 },
   timeline: { gap: 10 },
   entry: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },

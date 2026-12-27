@@ -84,6 +84,28 @@ address on the local network. Plain `http://` is allowed in this example
 only (`usesCleartextTraffic` in `app.json`); your app talks to its server
 over https.
 
+## The chip (NFC)
+
+The panel's « Lecture de la puce (NFC) » sets the flow's `nfc` policy:
+off, optional (the default here) or required. The SDK's native reader is
+off by default, so the step only appears once the build turns it on. After
+`npx expo prebuild`, add to `android/gradle.properties`:
+
+```properties
+verifnerNfcEnabled=true
+android.packagingOptions.excludes=META-INF/versions/9/OSGI-INF/MANIFEST.MF
+```
+
+then `npm run android` again. iOS needs the NFC capability and two
+`Info.plist` keys: see [docs/nfc.md](../docs/nfc.md). The example depends
+on the package itself (`"@verifner/react-native": "file:.."`) so that this
+native module is linked; its JavaScript still runs from `../src`.
+
+With a test key the chip is read and checked for real. On a local API, the
+Niger signers are only trusted when it runs with `TRUSTED_SIGNERS_DIR`
+(`infra/signers` in the platform repository); otherwise `chip_authenticity`
+warns that the root authority is not on file.
+
 ## From here to your app
 
 - `npm install @verifner/react-native` and its peer dependencies (see the
