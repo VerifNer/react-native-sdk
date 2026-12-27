@@ -380,9 +380,10 @@ if (out.ok) out.result?.verdict; else out.error.code;
 `verify` retries 5xx answers and dropped connections (1 s, 2 s; three tries
 in all) and never retries a 4xx. It has no fixed time limit, since a slow
 connection can take minutes and still get there: a try is given up when it
-sends nothing for 30 s (`timeoutMs`), when the answer has not come 60 s after
-the last byte (`responseTimeoutMs`), or after 5 minutes in all
-(`maxUploadMs`). If a retry finds the session already completed, the try
+sends nothing for 30 s (`timeoutMs`) or after 5 minutes in all
+(`maxUploadMs`). Once the progress reaches 100 % only the 5 minutes count,
+since the bytes may still be waiting in the phone's buffers;
+`responseTimeoutMs` sets a shorter wait for the answer if you want one. If a retry finds the session already completed, the try
 before it went through and only its answer was lost: `verify` returns
 `{ ok: true, result: null }`. `prepareUpload(image, { stage, guide })`
 crops, resizes and compresses a photo the same way the flow does.

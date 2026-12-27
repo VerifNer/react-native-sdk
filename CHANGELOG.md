@@ -15,9 +15,12 @@
 - Uploads no longer have a fixed 60 s limit, which a slow connection could
   reach while still sending (56 s for one side, a selfie and liveness at about
   13 KB/s). A try is now given up when it sends nothing for 30 s
-  (`timeoutMs`, which used to be the total), when the answer has not come
-  60 s after the last byte (`responseTimeoutMs`), or past 5 minutes
-  (`maxUploadMs`).
+  (`timeoutMs`, which used to be the total) or past 5 minutes
+  (`maxUploadMs`). Once the progress reaches 100 % only the 5 minutes count:
+  in a test on a slow link the progress hit 100 % as soon as the bytes were
+  buffered, a 60 s wait for the answer then gave up on an upload still on its
+  way, and the photos were sent three times. `responseTimeoutMs` sets a
+  shorter wait for the answer when wanted.
 - A late timeout no longer turns a success into an error: when a try failed
   on the network and the retry finds the session already completed
   (409 `session_completed`), the first try went through. `verify` returns

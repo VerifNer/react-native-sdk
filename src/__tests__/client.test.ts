@@ -622,3 +622,21 @@ test('precheck() says when it gave up on a slow link', async () => {
     jest.useRealTimers();
   }
 });
+
+test('verify() keeps waiting once everything is sent: "sent" may only mean buffered', async () => {
+  // The progress reaches 100 % at once, and the answer comes 300 ms later,
+  // five times the stall delay: only the cap may end the try.
+  const x = fakeXhr([
+    {
+      drive: (f) => {
+        progress(f, 100);
+        setTimeout(() => answer(f, 201, result), 300);
+      },
+    },
+  ]);
+  const out = await createClient({ ...base, xhr: x.factory }).verify(
+    { front: 'file:///f.jpg' },
+    { timeoutMs: 60, maxUploadMs: 2000, attempts: 1 }
+  );
+  assert.deepEqual(out, { ok: true, result });
+});

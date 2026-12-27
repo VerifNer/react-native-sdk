@@ -396,8 +396,10 @@ if (out.ok) out.result?.verdict; else out.error.code;
 trois essais en tout) et ne réessaie jamais sur une 4xx. Il n'a pas de durée
 limite fixe, car une connexion lente peut mettre plusieurs minutes et arriver
 quand même : un essai est abandonné quand il n'envoie plus rien pendant 30 s
-(`timeoutMs`), quand la réponse n'est pas venue 60 s après le dernier octet
-(`responseTimeoutMs`), ou après 5 minutes en tout (`maxUploadMs`). Si un
+(`timeoutMs`), ou après 5 minutes en tout (`maxUploadMs`). Une fois la
+progression à 100 %, seules les 5 minutes comptent, car les octets peuvent
+encore attendre dans les tampons du téléphone ; `responseTimeoutMs` fixe une
+attente plus courte de la réponse si vous en voulez une. Si un
 nouvel essai trouve la session déjà terminée, l'essai d'avant est passé et
 seule sa réponse s'est perdue : `verify` renvoie `{ ok: true, result: null }`.
 `prepareUpload(image, { stage, guide })` recadre, redimensionne et compresse
