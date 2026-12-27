@@ -24,7 +24,7 @@ same session flow, same screens, same French and English copy.
   6. [Test on a real phone](#step-6-test-on-a-real-phone)
   7. [Go live](#step-7-go-live)
 - [Troubleshooting](#troubleshooting)
-- Reference: [props](#props), [errors](#errors-shown-in-the-app),
+- Reference: [props](#props), [colours and fonts](#your-colours-and-fonts), [errors](#errors-shown-in-the-app),
   [headless use](#headless-use), [another camera library](#another-camera-library),
   [NFC chip reading](#nfc-chip-reading-optional)
 
@@ -316,8 +316,9 @@ sessions made, with its error code.
 | `documentType` | `cni` or `passport` | | Skips the document picker |
 | `selfie` | boolean | `true` | Ask for a selfie |
 | `theme` | `light`, `dark` or `auto` | `auto` | `auto` follows the phone |
-| `fontFamily` | string | system font | A font registered in your app |
-| `branding` | object | the application's | Colour, logo, button shape, theme, texts. Normally set in the console (Personnalisation) and sent with the session; this prop replaces it. Entreprise plan |
+| `appearance` | object | VerifNer's | Your colours and fonts, on every plan: see [Your colours and fonts](#your-colours-and-fonts) |
+| `fontFamily` | string | system font | A font registered in your app; shorthand for `appearance.fonts.regular` |
+| `branding` | object | | Deprecated: use `appearance`. Only `color` and `theme` still apply. The logo, texts and button shape are set in the console (Personnalisation, Entreprise plan) and arrive with the session |
 | `autoCapture` | boolean | `false` | Document photos take themselves once sharp and steady. By default the person taps a shutter that lights up when the view is right |
 | `precheck` | boolean | `true` | On "Vérifiez la photo", VerifNer's vision model says what to fix (wrong side, cut off, glare…). Advice only, never blocking. It gets a lighter copy of the photo (at most 1024 px, quality 0.6), and once a check has gone unanswered for 7 s the next ones are skipped, so a slow connection keeps its bandwidth for the upload |
 | `liveness` | boolean | `true` | After the selfie, the person turns their head left and right in a random order (about 6 s) while the camera takes small frames, sent with the selfie for the API's liveness check: a printed photo or a screen cannot follow. Needs the selfie and a camera adapter with `takeSnapshot` |
@@ -336,6 +337,42 @@ sessions made, with its error code.
 | `style` | ViewStyle | | Style of the root view |
 
 The flow fills its parent (`flex: 1`); keep it clear of the system bars as in [step 4](#step-4-show-the-flow).
+
+### Your colours and fonts
+
+`appearance` puts the flow in your app's colours and fonts. Any colour left
+out keeps VerifNer's; `darkColors` replaces `colors` in the dark theme.
+
+```tsx
+<VerifNerFlow
+  // …
+  theme="dark"
+  appearance={{
+    colors: {
+      accent: '#f5a524',      // buttons, progress, selection, camera guides
+      onAccent: '#15120a',    // text on the accent
+      background: '#0c0d10',
+      surface: '#16181d',     // cards, tips
+      border: '#23262e',
+      text: '#eceef1',
+      textSecondary: '#9aa1ab',
+      textMuted: '#6f7682',
+    },
+    fonts: {
+      regular: 'Inter-Regular',
+      medium: 'Inter-SemiBold',     // weights 500 and 600
+      bold: 'Inter-Bold',           // 700 and above
+      heading: 'SpaceGrotesk-Bold', // screen titles
+    },
+  }}
+/>
+```
+
+On Android each weight of a custom font is a family of its own, so name one
+per weight, as registered in your app (with Expo, the names given to
+`useFonts`). With `regular` alone, bolder text asks the system to embolden it.
+The logo, the texts and the button shape are the console's branding
+(Entreprise plan), sent with the session; your colours apply over its colour.
 
 ### Gallery
 

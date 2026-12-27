@@ -60,7 +60,11 @@ import { BUILTIN_FACE_MODEL } from '../core/face';
 import type { LivenessBurst } from '../core/liveness';
 import { failureFor, precheckMessage, type Failure } from '../core/outcome';
 import { discarder, Scratch, type RemoveFile } from '../files';
-import { palette as makePalette } from '../core/theme';
+import {
+  palette as makePalette,
+  type Appearance,
+  type AppearanceFonts,
+} from '../core/theme';
 import { t, type Key, type Lang } from '../i18n';
 import { nfcAvailability, type ChipData } from '../nfc/reader';
 import { CameraScreen } from './CameraScreen';
@@ -102,8 +106,14 @@ export interface VerifNerFlowProps {
   /** Ask for a selfie (default true). */
   selfie?: boolean;
   theme?: 'light' | 'dark' | 'auto';
-  /** A font family registered in the app; the system font otherwise. */
+  /** A font family registered in the app; the system font otherwise. Shorthand for `appearance.fonts.regular`. */
   fontFamily?: string;
+  /**
+   * The flow in the app's colours and fonts: `colors` (and `darkColors` for
+   * the dark theme) and `fonts` by weight. Free on every plan. The logo,
+   * texts and button shape come from the console's branding (Entreprise).
+   */
+  appearance?: Appearance;
   /** Show the person the verdict at the end, without its reasons. Default false: they see "verification sent" and your server decides what comes next. */
   showVerdict?: boolean;
   /** Documents take themselves once the view is sharp and steady. Default false: the person taps the shutter, which lights up when the view is right. */
@@ -146,8 +156,12 @@ export interface VerifNerFlowProps {
    * person can always go on without it. Default false.
    */
   nfc?: boolean;
-  /** Look of the flow; by default the one the API sends with the session. */
-  branding?: Branding;
+  /**
+   * @deprecated Use `appearance`. Only its `color` (the accent) and `theme`
+   * still apply; the logo, texts and button shape come from the console's
+   * branding, sent with the session.
+   */
+  branding?: Pick<Branding, 'color' | 'theme'>;
   /**
    * Offer photos from the gallery for the document (never the selfie), e.g.
    * with react-native-image-picker. Resolve null when the person cancels.
@@ -201,7 +215,7 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
     camera,
     documentType,
     selfie = true,
-    theme = 'auto',
+    theme = props.branding?.theme ?? 'auto',
     showVerdict = false,
     autoCapture = false,
     precheck = true,
@@ -218,7 +232,8 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
   const systemDark = useColorScheme() === 'dark';
 
   const [lang, setLang] = useState<Lang>(props.lang ?? 'fr');
-  const [brand, setBrand] = useState<Branding | null>(props.branding ?? null);
+  // The console's branding, sent with the session (Entreprise).
+  const [brand, setBrand] = useState<Branding | null>(null);
   const [mode, setMode] = useState<'live' | 'test' | null>(null);
   const [training, setTraining] = useState(false);
   const countries = useMemo(
@@ -254,11 +269,7 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
     const want = documentType ?? 'cni';
     return offered.includes(want) ? want : (offered[0] ?? 'passport');
   });
-  const [page, setPage] = useState<PageScreen>(
-    props.branding?.show_welcome === false
-      ? firstScreen(documentType)
-      : 'welcome'
-  );
+  const [page, setPage] = useState<PageScreen>('welcome');
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   const history = useRef<PageScreen[]>([]);
   const shots = useRef<Partial<Record<Kind, ImageFile>>>({});
@@ -299,9 +310,31 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
   const cb = useRef(props);
   cb.current = props;
 
+  // The deprecated `branding` prop's colour, under the app's own appearance.
+  const legacyAccent = props.branding?.color;
+  const appearanceKey = JSON.stringify(props.appearance ?? null);
+  const appearance = useMemo<Appearance | null>(() => {
+    const a: Appearance | null = props.appearance ?? null;
+    if (!legacyAccent) return a;
+    return {
+      ...a,
+      colors: { accent: legacyAccent, ...a?.colors },
+      darkColors: a?.darkColors
+        ? { accent: legacyAccent, ...a.darkColors }
+        : undefined,
+    };
+    // The key stands for the object, which may be rebuilt on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appearanceKey, legacyAccent]);
+  const fonts = useMemo<AppearanceFonts | undefined>(() => {
+    const f = { ...appearance?.fonts };
+    if (props.fontFamily && !f.regular) f.regular = props.fontFamily;
+    return Object.keys(f).length ? f : undefined;
+  }, [appearance, props.fontFamily]);
+
   const pal = useMemo(
-    () => makePalette(theme, systemDark, brand),
-    [theme, systemDark, brand]
+    () => makePalette(theme, systemDark, brand, appearance),
+    [theme, systemDark, brand, appearance]
   );
   const T = useCallback((k: Key) => t(lang, k), [lang]);
   const pathOpts = {
@@ -348,7 +381,7 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
       if (!alive.current) return;
       setMode(sess.mode);
       setTraining(sess.training === true);
-      if (!cb.current.branding && sess.branding) {
+      if (sess.branding) {
         setBrand(sess.branding);
         if (sess.branding.show_welcome === false)
           setPage((cur) =>
@@ -573,13 +606,13 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
     () => ({
       palette: pal,
       lang,
-      fontFamily: props.fontFamily,
+      fonts,
       showSecured: brand?.show_secured !== false,
       showProgress: brand?.show_progress !== false,
       branded: !!brand,
       discard,
     }),
-    [pal, lang, props.fontFamily, brand, discard]
+    [pal, lang, fonts, brand, discard]
   );
   const back = history.current.length > 0 ? () => void goBack() : undefined;
   const closeButton = props.onExit ? (

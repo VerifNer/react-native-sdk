@@ -34,6 +34,11 @@ export {
   TARGET_BYTES,
 } from './camera/process';
 export type { DocumentType, Step } from './core/flow';
+export type {
+  Appearance,
+  AppearanceColors,
+  AppearanceFonts,
+} from './core/theme';
 export {
   assess,
   sharpness,

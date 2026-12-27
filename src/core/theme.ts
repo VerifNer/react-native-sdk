@@ -84,11 +84,64 @@ export function luminance(hex: string): number {
 export const isHex = (c: unknown): c is string =>
   typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
 
+/** Colours an app may set, #RRGGBB; one left out keeps VerifNer's. */
+export interface AppearanceColors {
+  /** Buttons, progress, selection, the camera guides. */
+  accent?: string;
+  /** Text and icons on the accent; by default white or near-black from the accent's lightness. */
+  onAccent?: string;
+  background?: string;
+  /** Cards, tips, fields. */
+  surface?: string;
+  border?: string;
+  text?: string;
+  /** Help text under titles. */
+  textSecondary?: string;
+  /** Hints, captions. */
+  textMuted?: string;
+}
+
+/**
+ * Fonts registered in the app. On Android each weight of a custom font is a
+ * family of its own (`Inter-Bold`), so give one per weight; with only
+ * `regular`, the other weights ask the system to embolden it.
+ */
+export interface AppearanceFonts {
+  regular?: string;
+  /** 500 and 600. */
+  medium?: string;
+  /** 700 and above. */
+  bold?: string;
+  /** Screen titles; `bold` (or `regular`) when not set. */
+  heading?: string;
+}
+
+/** The app's own look for the flow: colours and fonts. Logo, texts and button shape come from the console's branding (Entreprise plan). */
+export interface Appearance {
+  /** Used in the light theme, and in the dark one when `darkColors` is not set. */
+  colors?: AppearanceColors;
+  /** Used in the dark theme. */
+  darkColors?: AppearanceColors;
+  fonts?: AppearanceFonts;
+}
+
+const COLOR_KEYS: Record<keyof AppearanceColors, keyof Palette> = {
+  accent: 'acc',
+  onAccent: 'onAcc',
+  background: 'bg',
+  surface: 'surface',
+  border: 'border',
+  text: 'text',
+  textSecondary: 'mid',
+  textMuted: 'soft',
+};
+
 /** `systemDark`: the phone's appearance, used when neither the option nor the branding sets a theme. */
 export function palette(
   theme: 'light' | 'dark' | 'auto',
   systemDark: boolean,
-  brand: Branding | null
+  brand: Branding | null,
+  appearance?: Appearance | null
 ): Palette {
   const dark = brand?.theme
     ? brand.theme === 'dark'
@@ -104,7 +157,7 @@ export function palette(
     accTint = brand.color + (dark ? '33' : '1f');
     onAcc = luminance(brand.color) > 0.55 ? '#0b0c0e' : '#ffffff';
   }
-  return {
+  const out: Palette = {
     dark,
     ...base,
     acc,
@@ -113,4 +166,48 @@ export function palette(
     radius: brand?.radius ? RADII[brand.radius] : 12,
     titleColor: brand?.title_color ? acc : base.text,
   };
+  // The app's own colours, the most specific: over VerifNer's and the console's.
+  const mine = dark
+    ? (appearance?.darkColors ?? appearance?.colors)
+    : appearance?.colors;
+  if (mine) {
+    for (const [k, slot] of Object.entries(COLOR_KEYS) as [
+      keyof AppearanceColors,
+      keyof Palette,
+    ][]) {
+      const c = mine[k];
+      if (isHex(c)) (out as unknown as Record<string, unknown>)[slot] = c;
+    }
+    if (isHex(mine.accent)) {
+      out.accTint = mine.accent + (dark ? '33' : '1f');
+      if (!isHex(mine.onAccent))
+        out.onAcc = luminance(mine.accent) > 0.55 ? '#0b0c0e' : '#ffffff';
+      if (brand?.title_color) out.titleColor = mine.accent;
+    }
+    if (isHex(mine.text) && !brand?.title_color) out.titleColor = mine.text;
+  }
+  return out;
+}
+
+type Weight = string | number | undefined;
+
+/**
+ * The font for a piece of text: the family for its weight when the app gave
+ * one (and then the weight itself is dropped, or Android would embolden an
+ * already bold face), else `regular` with the weight kept.
+ */
+export function fontFor(
+  fonts: AppearanceFonts | undefined,
+  weight: Weight,
+  heading: boolean
+): { fontFamily: string; fontWeight?: 'normal' } | null {
+  if (!fonts) return null;
+  if (heading && fonts.heading)
+    return { fontFamily: fonts.heading, fontWeight: 'normal' };
+  const w = weight === 'bold' ? 700 : Number(weight ?? 400) || 400;
+  if (w >= 700 && fonts.bold)
+    return { fontFamily: fonts.bold, fontWeight: 'normal' };
+  if (w >= 500 && w < 700 && fonts.medium)
+    return { fontFamily: fonts.medium, fontWeight: 'normal' };
+  return fonts.regular ? { fontFamily: fonts.regular } : null;
 }

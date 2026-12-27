@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- `appearance` puts the flow in the app's colours and fonts, on every plan:
+  `colors` (accent, text on it, background, surface, border, three text
+  tones), `darkColors` for the dark theme, and `fonts` by weight (`regular`,
+  `medium`, `bold`, `heading`), since on Android each weight of a custom font
+  is a family of its own. The app's colours apply over VerifNer's and over
+  the console branding's colour.
+- **Breaking:** the `branding` prop is deprecated and keeps only `color` and
+  `theme`. The logo, texts, button shape and screen switches now come only
+  from the console's branding (Entreprise plan), sent with the session;
+  before, the prop replaced it entirely, and with it the console's.
 - The photo check sends a lighter copy of the photo (at most 1024 px,
   quality 0.6, the uploads' own floor) instead of the upload itself: the API
   shrinks what it gets to 1024 px before asking the model, so the advice is

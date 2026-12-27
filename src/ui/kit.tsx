@@ -18,7 +18,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { t, type Key, type Lang } from '../i18n';
-import type { Palette } from '../core/theme';
+import { fontFor, type AppearanceFonts, type Palette } from '../core/theme';
 import type { Discard } from '../files';
 import { I, MARK } from './icons';
 import { Svg } from './Svg';
@@ -26,7 +26,8 @@ import { Svg } from './Svg';
 export interface Ctx {
   palette: Palette;
   lang: Lang;
-  fontFamily?: string | undefined;
+  /** The app's fonts (`appearance.fonts`, or `fontFamily` as the regular one). */
+  fonts?: AppearanceFonts | undefined;
   showSecured: boolean;
   showProgress: boolean;
   /** An Entreprise branding applies: the progress fill takes its colour. */
@@ -62,13 +63,15 @@ export function Txt({
   accessibilityRole,
   onPress,
 }: TxtProps) {
-  const { palette, fontFamily } = useFlow();
+  const { palette, fonts } = useFlow();
+  const weight = (StyleSheet.flatten(style) as TextStyle | undefined)
+    ?.fontWeight;
   return (
     <Text
       style={[
         { color: palette.text },
-        fontFamily ? { fontFamily } : null,
         style,
+        fontFor(fonts, weight, accessibilityRole === 'header'),
       ]}
       numberOfLines={numberOfLines}
       adjustsFontSizeToFit={fit}

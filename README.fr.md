@@ -25,7 +25,7 @@ mêmes écrans, mêmes textes en français et en anglais.
   6. [Tester sur un vrai téléphone](#étape-6--tester-sur-un-vrai-téléphone)
   7. [Passer en production](#étape-7--passer-en-production)
 - [Dépannage](#dépannage)
-- Référence : [propriétés](#propriétés), [erreurs](#erreurs-affichées-dans-lapplication),
+- Référence : [propriétés](#propriétés), [couleurs et polices](#vos-couleurs-et-vos-polices), [erreurs](#erreurs-affichées-dans-lapplication),
   [utilisation sans interface](#utilisation-sans-interface),
   [une autre bibliothèque de caméra](#une-autre-bibliothèque-de-caméra),
   [lecture de la puce NFC](#lecture-de-la-puce-nfc-facultatif)
@@ -330,8 +330,9 @@ votre clé et vos sessions, avec son code d'erreur.
 | `documentType` | `cni` ou `passport` | | Saute le choix du document |
 | `selfie` | boolean | `true` | Demander un selfie |
 | `theme` | `light`, `dark` ou `auto` | `auto` | `auto` suit le téléphone |
-| `fontFamily` | string | police système | Une police enregistrée dans votre application |
-| `branding` | object | celui de l'application | Couleur, logo, forme des boutons, thème, textes. Se règle normalement dans la console (Personnalisation) et arrive avec la session ; cette propriété le remplace. Formule Entreprise |
+| `fontFamily` | string | police système | Une police enregistrée dans votre application ; raccourci de `appearance.fonts.regular` |
+| `appearance` | object | celle de VerifNer | Vos couleurs et vos polices, sur toutes les formules : voir [Vos couleurs et vos polices](#vos-couleurs-et-vos-polices) |
+| `branding` | object | | Obsolète : utilisez `appearance`. Seuls `color` et `theme` s'appliquent encore. Le logo, les textes et la forme des boutons se règlent dans la console (Personnalisation, formule Entreprise) et arrivent avec la session |
 | `autoCapture` | boolean | `false` | Les photos du document se prennent seules dès que l'image est nette et stable. Par défaut, la personne appuie sur un déclencheur qui s'allume quand la vue est bonne |
 | `precheck` | boolean | `true` | Sur « Vérifiez la photo », le modèle de vision de VerifNer dit quoi corriger (mauvais côté, document coupé, reflet…). Un conseil, jamais bloquant. Il reçoit une copie allégée de la photo (1024 px au plus, qualité 0,6), et dès qu'une vérification reste 7 s sans réponse les suivantes sont sautées, pour qu'une connexion lente garde son débit pour l'envoi |
 | `liveness` | boolean | `true` | Après le selfie, la personne tourne la tête à gauche et à droite dans un ordre tiré au hasard (environ 6 s) pendant que la caméra prend de petites images, envoyées avec le selfie pour le contrôle de présence de l'API : une photo imprimée ou un écran ne peut pas suivre. Demande le selfie et un adaptateur de caméra avec `takeSnapshot` |
@@ -351,6 +352,44 @@ votre clé et vos sessions, avec son code d'erreur.
 
 Le parcours remplit son parent (`flex: 1`) ; gardez-le hors des barres du
 système comme à l'[étape 4](#étape-4--afficher-le-parcours).
+
+### Vos couleurs et vos polices
+
+`appearance` habille le parcours aux couleurs et aux polices de votre
+application. Une couleur omise garde celle de VerifNer ; `darkColors` remplace
+`colors` dans le thème sombre.
+
+```tsx
+<VerifNerFlow
+  // …
+  theme="dark"
+  appearance={{
+    colors: {
+      accent: '#f5a524',      // boutons, progression, sélection, cadres de la caméra
+      onAccent: '#15120a',    // texte sur l'accent
+      background: '#0c0d10',
+      surface: '#16181d',     // cartes, conseils
+      border: '#23262e',
+      text: '#eceef1',
+      textSecondary: '#9aa1ab',
+      textMuted: '#6f7682',
+    },
+    fonts: {
+      regular: 'Inter-Regular',
+      medium: 'Inter-SemiBold',     // graisses 500 et 600
+      bold: 'Inter-Bold',           // 700 et plus
+      heading: 'SpaceGrotesk-Bold', // titres des écrans
+    },
+  }}
+/>
+```
+
+Sur Android, chaque graisse d'une police ajoutée par l'application est une
+famille à part : donnez-en une par graisse, avec le nom enregistré dans votre
+application (avec Expo, les noms passés à `useFonts`). Avec `regular` seule,
+le texte plus gras demande au système de l'épaissir. Le logo, les textes et la
+forme des boutons relèvent de l'habillage de la console (formule Entreprise),
+envoyé avec la session ; vos couleurs s'appliquent par-dessus sa couleur.
 
 ### Galerie
 
