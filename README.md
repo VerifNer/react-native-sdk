@@ -328,7 +328,7 @@ sessions made, with its error code.
 | `country` | string | Niger | The issuing country picked at first, alpha-3 (`'SEN'`) or alpha-2 |
 | `countries` | string[] | every country | The countries the person may choose from. A passport is offered for each, an identity card only where VerifNer reads it (Niger, Mali, Burkina Faso, Senegal, Côte d'Ivoire, Ghana). With one country the picker is not shown |
 | `flags` | string \| `false` | cdn.verifner.com | Base URL of the round flags (`<url>/sn.svg`), or `false` for the country code in a disc |
-| `nfc` | boolean | `false` | After the document photos, read the document's chip over NFC and send it with them. Needs the native reader turned on ([docs/nfc.md](docs/nfc.md)); the step only shows when the phone can read a chip, and the person can skip it |
+| `nfc` | `boolean \| 'off' \| 'optional' \| 'required'` | `'off'` | After the document photos, read the document's chip over NFC and send it with them. `true` is `'optional'`. Needs the native reader turned on ([docs/nfc.md](docs/nfc.md)). See [NFC chip reading](#nfc-chip-reading-optional) |
 | `showVerdict` | boolean | `false` | Show the verdict (verified, in review, not confirmed), never its reasons. By default: "Vérification envoyée" |
 | `pickImage` | `() => Promise<ImageFile \| null>` | | Offer the gallery for document photos (never the selfie) |
 | `removeFile` | `(uri: string) => unknown` | | Deletes a local file. Strongly recommended: the flow writes photos of the document and the face to the app's cache (camera shots, the quality gate's snapshots, the uploads) and deletes each one as soon as it is done with it. One line with your file library, e.g. `(uri) => RNFS.unlink(uri.replace('file://', ''))` or, with `expo-file-system`, `(uri) => new File(uri).delete()` |
@@ -452,13 +452,30 @@ Passports and ID cards with a chip carry a copy of their data signed by the
 issuing state. With the NFC reader turned on, add one prop:
 
 ```tsx
-<VerifNerFlow {...} nfc />
+<VerifNerFlow {...} nfc="optional" />   // or nfc="required"
 ```
 
 After the document photos the flow then asks the person to hold the phone on
 the document, reads the chip, and sends it with the photos; the API checks
-the state's signature. The step only shows on a phone that can read a chip,
-never for the paper CNI, and the person can skip it.
+the state's signature. Never for the paper CNI, which has no chip. The flow
+checks the phone itself: the person is never asked whether it has NFC.
+
+| Phone | `'optional'` (or `true`) | `'required'` |
+|---|---|---|
+| NFC on | chip step; the person may go on without the chip | chip step, no way round it |
+| NFC turned off (Android) | « Activez le NFC », a button to the settings; the step goes on by itself once NFC is on; or go on without | the same, without going on |
+| No NFC reader | no chip step: photos only | « Ce téléphone ne peut pas lire la puce », with a close button when `onExit` is given |
+
+The chip step says where the phone reads (the middle of the back on
+Android, the top of an iPhone) and where the chip is (a passport's cover, the
+card's centre). After three failed readings, going on without the chip
+becomes the main button (`'optional'`), or a tip to slide the phone or take
+off its case (`'required'`). A chip that refuses the key reopens the key
+for checking.
+
+The person's choice is not the decision: with `'optional'`, your server or
+a Flux rule decides what a verification without `chip_authenticity` is
+worth.
 
 The reader is the package's only native code and is **off by default**: it
 is compiled only when the app asks for it. Turning it on (one line per

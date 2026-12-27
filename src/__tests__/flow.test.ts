@@ -1,5 +1,14 @@
 import assert from 'node:assert/strict';
-import { afterChip, firstScreen, nextAfter, path, share } from '../core/flow';
+import {
+  afterChip,
+  chipEntry,
+  firstScreen,
+  nextAfter,
+  nfcPolicy,
+  path,
+  share,
+  wantsChipStep,
+} from '../core/flow';
 
 const base = {
   showWelcome: true,
@@ -78,4 +87,27 @@ test('a confirmed document photo leads to the chip step when it is on', () => {
   assert.equal(nextAfter('front', 'passport', true), 'selfiePrep');
   assert.equal(afterChip(true), 'selfiePrep');
   assert.equal(afterChip(false), 'send');
+});
+
+test('nfc: true is optional, nothing is off', () => {
+  assert.equal(nfcPolicy(true), 'optional');
+  assert.equal(nfcPolicy(false), 'off');
+  assert.equal(nfcPolicy(undefined), 'off');
+  assert.equal(nfcPolicy('required'), 'required');
+});
+
+test('the chip step is skipped on a phone with no reader, unless required', () => {
+  assert.equal(wantsChipStep('optional', 'unavailable'), false);
+  assert.equal(wantsChipStep('optional', 'disabled'), true);
+  assert.equal(wantsChipStep('optional', null), true);
+  assert.equal(wantsChipStep('required', 'unavailable'), true);
+  assert.equal(wantsChipStep('off', 'ready'), false);
+});
+
+test('the chip step opens on reading, turning NFC on, or the dead end', () => {
+  assert.equal(chipEntry('optional', 'ready'), 'read');
+  assert.equal(chipEntry('optional', 'disabled'), 'enable');
+  assert.equal(chipEntry('required', 'disabled'), 'enable');
+  assert.equal(chipEntry('optional', 'unavailable'), 'skip');
+  assert.equal(chipEntry('required', 'unavailable'), 'blocked');
 });

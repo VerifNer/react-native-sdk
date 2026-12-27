@@ -357,6 +357,46 @@ const S = {
     'Posez le dos du téléphone à plat sur le document et ne bougez plus pendant quelques secondes.',
     'Lay the back of your phone flat on the document and keep still for a few seconds.',
   ],
+  // Where the phone reads (its antenna) and where the chip is.
+  chipWhereAndroid: [
+    'Le lecteur est au milieu du dos du téléphone.',
+    'The reader is in the middle of the back of the phone.',
+  ],
+  chipWhereIos: [
+    'Le lecteur est en haut de l’iPhone : approchez ce bord du document.',
+    'The reader is at the top of the iPhone: bring that edge to the document.',
+  ],
+  chipWherePassport: [
+    'Passeport fermé, téléphone sur la couverture. Rien ne se passe ? Essayez l’autre couverture.',
+    'Close the passport and lay the phone on its cover. Nothing happens? Try the other cover.',
+  ],
+  chipWhereCard: [
+    'Téléphone au centre de la carte.',
+    'Phone on the centre of the card.',
+  ],
+  chipGiveUp: [
+    'La puce ne se lit pas. Vous pouvez continuer sans elle.',
+    'The chip will not read. You can go on without it.',
+  ],
+  chipGiveUpRequired: [
+    'La puce ne se lit pas. Déplacez doucement le téléphone sur le document, ou retirez sa coque.',
+    'The chip will not read. Slide the phone slowly over the document, or take off its case.',
+  ],
+  // NFC turned off (Android), or no reader when the chip is required.
+  nfcOffTitle: ['Activez le NFC', 'Turn on NFC'],
+  nfcOffHelp: [
+    'Votre téléphone peut lire la puce de votre document, mais le NFC est désactivé. Activez-le dans les réglages, puis revenez ici.',
+    'Your phone can read your document’s chip, but NFC is turned off. Turn it on in the settings, then come back here.',
+  ],
+  nfcOpenSettings: ['Ouvrir les réglages', 'Open settings'],
+  nfcBlockedTitle: [
+    'Ce téléphone ne peut pas lire la puce',
+    'This phone cannot read the chip',
+  ],
+  nfcBlockedHelp: [
+    'Cette vérification demande de lire la puce de votre document, et ce téléphone n’a pas de lecteur NFC. Reprenez-la sur un téléphone qui en a un.',
+    'This verification needs to read your document’s chip, and this phone has no NFC reader. Start again on a phone that has one.',
+  ],
   chipFinding: ['Préparation de la lecture…', 'Getting ready to read…'],
   chipStart: ['Lire la puce', 'Read the chip'],
   chipWaiting: [

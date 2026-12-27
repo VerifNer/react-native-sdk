@@ -89,3 +89,49 @@ export function nextAfter(
 export function afterChip(selfie: boolean): 'selfiePrep' | 'send' {
   return selfie ? 'selfiePrep' : 'send';
 }
+
+// ── NFC ────────────────────────────────────────────────────────────────────
+
+/**
+ * off: no chip step. optional: the chip is read when the phone can, and the
+ * person may go on without it. required: no way round it; a phone that
+ * cannot read a chip cannot finish.
+ */
+export type NfcPolicy = 'off' | 'optional' | 'required';
+
+/** What the phone said: NFC on, NFC turned off (Android), or no reader. */
+export type NfcState = 'ready' | 'disabled' | 'unavailable';
+
+/** `nfc` as the app gives it: `true` is the default policy, `optional`. */
+export function nfcPolicy(nfc: boolean | NfcPolicy | undefined): NfcPolicy {
+  if (nfc === true) return 'optional';
+  if (nfc === false || nfc === undefined) return 'off';
+  return nfc;
+}
+
+/**
+ * Whether the chip step is on the path. A phone known to have no reader
+ * skips it, unless the chip is required: then the step says why the
+ * verification cannot go on. Before the phone answers (`null`), it is kept.
+ */
+export function wantsChipStep(
+  policy: NfcPolicy,
+  state: NfcState | null
+): boolean {
+  if (policy === 'off') return false;
+  return policy === 'required' || state !== 'unavailable';
+}
+
+/** The chip step's first screen. */
+export function chipEntry(
+  policy: NfcPolicy,
+  state: NfcState
+): 'read' | 'enable' | 'blocked' | 'skip' {
+  if (policy === 'off') return 'skip';
+  if (state === 'ready') return 'read';
+  if (state === 'disabled') return 'enable';
+  return policy === 'required' ? 'blocked' : 'skip';
+}
+
+/** Failed readings after which going on without the chip is offered first. */
+export const CHIP_TRIES = 3;

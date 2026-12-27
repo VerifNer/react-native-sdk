@@ -41,10 +41,14 @@ import {
   afterChip,
   firstScreen,
   nextAfter,
+  nfcPolicy,
   share as shareOf,
+  wantsChipStep,
   type Doc,
   type DocumentType,
   type Kind,
+  type NfcPolicy,
+  type NfcState,
   type ScreenKey,
   type Step,
 } from '../core/flow';
@@ -151,11 +155,17 @@ export interface VerifNerFlowProps {
   flags?: string | false;
   /**
    * After the document photos, read the document's chip over NFC and send it
-   * with them. Only when the app was built with the NFC reader (docs/nfc.md)
-   * and the phone has NFC turned on; otherwise the step does not show. The
-   * person can always go on without it. Default false.
+   * with them. Needs the app built with the NFC reader (docs/nfc.md).
+   *
+   * - `'optional'` (or `true`): the step shows when the phone has a reader;
+   *   NFC turned off gets a screen to turn it on; the person can always go
+   *   on without the chip.
+   * - `'required'`: no way round it. A phone without a reader stops at a
+   *   screen saying so (with a close button when `onExit` is given).
+   *
+   * Default `'off'` (or `false`).
    */
-  nfc?: boolean;
+  nfc?: boolean | NfcPolicy;
   /**
    * @deprecated Use `appearance`. Only its `color` (the accent) and `theme`
    * still apply; the logo, texts and button shape come from the console's
@@ -294,18 +304,21 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
     review?: LivenessBurst | undefined;
     kept?: LivenessBurst | undefined;
   }>({});
-  // The chip step shows only when the phone can read one right now.
-  const [chipReady, setChipReady] = useState(false);
+  // The chip step: on the path unless the phone has no reader and the chip
+  // is only optional. The step itself checks again and handles NFC off.
+  const policy = nfcPolicy(nfc);
+  const [nfcState, setNfcState] = useState<NfcState | null>(null);
   useEffect(() => {
-    if (!nfc) return setChipReady(false);
+    if (policy === 'off') return;
     let on = true;
     nfcAvailability()
-      .then((a) => on && setChipReady(a === 'ready'))
-      .catch(() => {});
+      .then((a) => on && setNfcState(a))
+      .catch(() => on && setNfcState('unavailable'));
     return () => {
       on = false;
     };
-  }, [nfc]);
+  }, [policy]);
+  const chipReady = wantsChipStep(policy, nfcState);
   const alive = useRef(true);
 
   // The latest callbacks, without making every handler depend on them.
@@ -785,9 +798,12 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
         onBack={back}
         // The MRZ is on the passport's data page, and on the back of a card.
         photo={shots.current.back ?? shots.current.front}
+        doc={doc}
+        policy={policy === 'required' ? 'required' : 'optional'}
         findKey={(photo) => client.mrzKey(photo)}
         onDone={(read) => leaveChip(read)}
         onSkip={() => leaveChip(null)}
+        onExit={props.onExit}
       />
     );
   } else if (page === 'flip') {

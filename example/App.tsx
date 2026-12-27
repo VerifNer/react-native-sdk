@@ -14,7 +14,7 @@ import {
   SpaceGrotesk_500Medium,
   SpaceGrotesk_700Bold,
 } from '@expo-google-fonts/space-grotesk';
-import { VerifNerFlow } from '@verifner/react-native';
+import { VerifNerFlow, type NfcPolicy } from '@verifner/react-native';
 import { visionCamera } from '@verifner/react-native/vision-camera';
 import { File } from 'expo-file-system';
 import { useFonts } from 'expo-font';
@@ -60,6 +60,8 @@ function Nafa() {
   const server = useServer();
   const [session, setSession] = useState<Session | null>(null);
   const [scenario, setScenario] = useState<Scenario | null>(null);
+  // The chip is read when the phone can (built with the reader, docs/nfc.md).
+  const [nfc, setNfc] = useState<NfcPolicy>('optional');
   const [devOpen, setDevOpen] = useState(false);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -88,6 +90,7 @@ function Nafa() {
         camera={visionCamera}
         lang="fr"
         theme="dark"
+        nfc={nfc}
         // Nafa's colours and fonts (src/theme.ts).
         appearance={flowAppearance}
         // The flow deletes each photo it wrote as soon as it is done with it.
@@ -128,6 +131,8 @@ function Nafa() {
         log={server.log}
         scenario={scenario}
         onScenario={setScenario}
+        nfc={nfc}
+        onNfc={setNfc}
         onReset={() => void resetAccount().catch(() => {})}
       />
     </SafeAreaView>
