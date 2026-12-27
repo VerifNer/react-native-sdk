@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { luminance, palette } from '../core/theme';
+import { fontFor, luminance, palette } from '../core/theme';
 
 test('luminance spans black to white', () => {
   assert.equal(luminance('#000000'), 0);
@@ -26,4 +26,73 @@ test('a brand colour sets the accent and readable text on it', () => {
   assert.equal(deep.radius, 999);
   assert.equal(deep.titleColor, '#123456');
   assert.equal(palette('light', false, { color: 'red' }).acc, '#2e5bff');
+});
+
+test("the app's colours apply over VerifNer's and the console's, per theme", () => {
+  const a = {
+    colors: { accent: '#f5a524', background: '#0c0d10', text: '#eceef1' },
+    darkColors: { accent: '#ffb84d' },
+  };
+  const light = palette('light', false, { color: '#123456' }, a);
+  assert.equal(light.acc, '#f5a524', 'the app wins over the console colour');
+  assert.equal(
+    light.onAcc,
+    '#ffffff',
+    'the same lightness rule as the console branding'
+  );
+  assert.equal(
+    palette('light', false, null, {
+      colors: { accent: '#f5a524', onAccent: '#15120a' },
+    }).onAcc,
+    '#15120a',
+    'or the app says'
+  );
+  assert.equal(light.bg, '#0c0d10');
+  assert.equal(light.text, '#eceef1');
+  assert.equal(light.titleColor, '#eceef1');
+  assert.equal(light.surface, '#f5f5f7', 'one left out keeps the default');
+  const dark = palette('dark', false, null, a);
+  assert.equal(dark.acc, '#ffb84d', 'darkColors in the dark theme');
+  assert.equal(dark.bg, '#0b0c0e', 'darkColors replace colors, not merge');
+  assert.equal(
+    palette('dark', false, null, { colors: { accent: '#00aa55' } }).acc,
+    '#00aa55',
+    'colors serve both without darkColors'
+  );
+  assert.equal(
+    palette('light', false, null, { colors: { accent: 'teal' } }).acc,
+    '#2e5bff',
+    'not a hex: ignored'
+  );
+});
+
+test('a font per weight, the weight dropped; regular keeps the weight', () => {
+  const fonts = {
+    regular: 'Inter',
+    medium: 'Inter-SemiBold',
+    bold: 'Grotesk-Bold',
+    heading: 'Grotesk-Bold',
+  };
+  assert.deepEqual(fontFor(fonts, '700', false), {
+    fontFamily: 'Grotesk-Bold',
+    fontWeight: 'normal',
+  });
+  assert.deepEqual(fontFor(fonts, 'bold', false), {
+    fontFamily: 'Grotesk-Bold',
+    fontWeight: 'normal',
+  });
+  assert.deepEqual(fontFor(fonts, '600', false), {
+    fontFamily: 'Inter-SemiBold',
+    fontWeight: 'normal',
+  });
+  assert.deepEqual(fontFor(fonts, undefined, false), { fontFamily: 'Inter' });
+  assert.deepEqual(fontFor(fonts, '400', true), {
+    fontFamily: 'Grotesk-Bold',
+    fontWeight: 'normal',
+  });
+  assert.deepEqual(fontFor({ regular: 'Inter' }, '700', false), {
+    fontFamily: 'Inter',
+  });
+  assert.equal(fontFor(undefined, '700', false), null);
+  assert.equal(fontFor({ bold: 'X' }, '400', false), null);
 });

@@ -459,6 +459,7 @@ export function CameraScreen({
           ) : null}
         </View>
         <Txt style={[c.status, { color: statusColor }]}>{T(status.text)}</Txt>
+        {kind !== 'selfie' ? <Txt style={c.hint}>{T('turnHint')}</Txt> : null}
         <View style={c.controls}>
           {onGallery && kind !== 'selfie' ? (
             <Pressable
@@ -578,6 +579,15 @@ const c = StyleSheet.create({
     fontWeight: '600',
     lineHeight: 24,
     maxWidth: 360,
+  },
+  hint: {
+    marginTop: -10,
+    marginBottom: 6,
+    textAlign: 'center',
+    fontSize: 13,
+    lineHeight: 18,
+    maxWidth: 320,
+    color: 'rgba(255,255,255,0.62)',
   },
   controls: {
     flexDirection: 'row',

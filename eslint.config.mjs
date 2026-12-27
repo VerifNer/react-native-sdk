@@ -26,6 +26,14 @@ export default defineConfig([
     },
   },
   {
-    ignores: ['node_modules/', 'lib/', 'coverage/'],
+    ignores: [
+      'node_modules/',
+      'lib/',
+      'coverage/',
+      'example/node_modules/',
+      'example/.expo/',
+      'example/android/',
+      'example/ios/',
+    ],
   },
 ]);
