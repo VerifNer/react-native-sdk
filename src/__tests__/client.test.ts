@@ -549,3 +549,40 @@ test('verify() never lets one try run past its cap', async () => {
     NetworkError
   );
 });
+
+test('verify() takes "session completed" after a lost answer as sent', async () => {
+  const done = {
+    status: 409,
+    body: {
+      error: {
+        code: 'session_completed',
+        message: 'This session already has a verification',
+      },
+    },
+  };
+  const lost = fakeXhr(['network', done]);
+  assert.deepEqual(
+    await createClient({ ...base, xhr: lost.factory }).verify(
+      { front: 'file:///f.jpg' },
+      quick
+    ),
+    { ok: true, result: null }
+  );
+  // On a first try it is a real error: the session was used elsewhere.
+  const first = fakeXhr([done]);
+  const out = await createClient({ ...base, xhr: first.factory }).verify(
+    { front: 'file:///f.jpg' },
+    quick
+  );
+  assert.equal(out.ok, false);
+  // After a busy 503 nothing was recorded, so it stays an error too.
+  const busy = fakeXhr([
+    { status: 503, body: { error: { code: 'service_busy', message: '' } } },
+    done,
+  ]);
+  const afterBusy = await createClient({ ...base, xhr: busy.factory }).verify(
+    { front: 'file:///f.jpg' },
+    { ...quick, busyWaitMs: 1 }
+  );
+  assert.equal(afterBusy.ok, false);
+});

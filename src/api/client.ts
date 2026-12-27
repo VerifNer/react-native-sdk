@@ -71,7 +71,12 @@ export interface UploadOptions {
 }
 
 export type VerifyOutcome =
-  | { ok: true; result: VerificationResult }
+  /**
+   * `result` is null when the photos went through but the answer was lost: a
+   * try failed on the network, and the next one found the session already
+   * completed. Your server has the verdict (webhook, GET /v1/sessions/:id).
+   */
+  | { ok: true; result: VerificationResult | null }
   | { ok: false; status: number; error: ApiError };
 
 /** The API gives its MRZ reader a few seconds; past this the person types the key. */
@@ -274,6 +279,9 @@ export function createClient(o: ClientOptions): Client {
     u: UploadOptions = {}
   ): Promise<VerifyOutcome> {
     let last: { status: number; body: unknown } | null = null;
+    // A try that ended without a clear answer (dropped, timed out, a 5xx
+    // other than busy) may still have reached the API.
+    let uncertain = false;
     for (let i = 1; ; i++) {
       try {
         last = await once(files, u);
@@ -287,6 +295,7 @@ export function createClient(o: ClientOptions): Client {
         busyWaitMs: u.busyWaitMs,
       });
       if (!step.retry) break;
+      if (step.reason === 'network') uncertain = true;
       u.onRetry?.(i, step.reason);
       await new Promise<void>((res) => setTimeout(res, step.waitMs));
     }
@@ -294,7 +303,10 @@ export function createClient(o: ClientOptions): Client {
     if (last.status === 201 || last.status === 200)
       return { ok: true, result: last.body as VerificationResult };
     const err = (last.body as { error?: ApiError } | null)?.error;
-
+    // The earlier try went through and only its answer was lost: the photos
+    // are in, which is what the person needs to hear.
+    if (uncertain && last.status === 409 && err?.code === 'session_completed')
+      return { ok: true, result: null };
     return {
       ok: false,
       status: last.status,

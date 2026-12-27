@@ -206,7 +206,9 @@ Trois points à ne pas manquer :
   le placez ni dans une vue défilante, ni sous votre propre en-tête.
 - **`onComplete` veut dire « photos reçues », pas « vérifié ».** Par défaut,
   la personne voit « Vérification envoyée ». Amenez-la sur un écran d'attente
-  et laissez votre serveur annoncer le résultat à l'application.
+  et laissez votre serveur annoncer le résultat à l'application. `result` vaut
+  null quand les photos sont passées mais que la réponse s'est perdue sur le
+  réseau : ne comptez pas dessus.
 
 `example/App.tsx` est cet écran en entier, et `example/server.mjs` un serveur
 de démonstration pour l'étape 1
@@ -341,7 +343,7 @@ votre clé et vos sessions, avec son code d'erreur.
 | `showVerdict` | boolean | `false` | Affiche le verdict (vérifié, en revue, non confirmé), jamais ses raisons. Par défaut : « Vérification envoyée » |
 | `pickImage` | `() => Promise<ImageFile \| null>` | | Propose la galerie pour les photos du document (jamais pour le selfie) |
 | `removeFile` | `(uri: string) => unknown` | | Supprime un fichier local. Vivement recommandé : le parcours écrit des photos du document et du visage dans le cache de l'application (prises de vue, images du contrôle de qualité, envois) et supprime chacune dès qu'il n'en a plus besoin. Une ligne avec votre bibliothèque de fichiers, par exemple `(uri) => RNFS.unlink(uri.replace('file://', ''))` ou, avec `expo-file-system`, `(uri) => new File(uri).delete()` |
-| `onComplete` | `(result) => void` | | `{ id, verdict, score, document_type, latency_ms, created_at }` |
+| `onComplete` | `(result) => void` | | `{ id, verdict, score, document_type, latency_ms, created_at }`, ou null quand les photos sont passées mais que la réponse s'est perdue |
 | `onError` | `({ code, message }) => void` | | Une erreur affichée à la personne |
 | `onStep` | `(step) => void` | | `intro`, `document`, `prepare`, `front`, `back`, `chip`, `selfie`, `review`, `uploading`, `result`, `error` |
 | `onExit` | `() => void` | | Ajoute un bouton fermer sur le dernier écran et sur les erreurs, et gère le retour Android sur le premier écran |
@@ -387,7 +389,7 @@ const vn = createClient({ apiUrl, sessionId, clientToken });
 const session = await vn.session();                        // mode, statut, personnalisation, entraînement
 const issue = await vn.precheck(frontUri, 'cni', 'front'); // 'ok', un problème, ou null
 const out = await vn.verify({ front, back, selfie }, { onProgress: (f) => {} });
-if (out.ok) out.result.verdict; else out.error.code;
+if (out.ok) out.result?.verdict; else out.error.code;
 ```
 
 `verify` réessaie sur les réponses 5xx et les connexions coupées (1 s, 2 s ;
@@ -395,7 +397,9 @@ trois essais en tout) et ne réessaie jamais sur une 4xx. Il n'a pas de durée
 limite fixe, car une connexion lente peut mettre plusieurs minutes et arriver
 quand même : un essai est abandonné quand il n'envoie plus rien pendant 30 s
 (`timeoutMs`), quand la réponse n'est pas venue 60 s après le dernier octet
-(`responseTimeoutMs`), ou après 5 minutes en tout (`maxUploadMs`).
+(`responseTimeoutMs`), ou après 5 minutes en tout (`maxUploadMs`). Si un
+nouvel essai trouve la session déjà terminée, l'essai d'avant est passé et
+seule sa réponse s'est perdue : `verify` renvoie `{ ok: true, result: null }`.
 `prepareUpload(image, { stage, guide })` recadre, redimensionne et compresse
 une photo comme le fait le parcours.
 

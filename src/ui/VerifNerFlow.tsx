@@ -162,7 +162,13 @@ export interface VerifNerFlowProps {
    * picture from `pickImage`, only on the copies the flow made of it.
    */
   removeFile?: RemoveFile;
-  onComplete?: (result: VerificationResult) => void;
+  /**
+   * The photos are in. `result` is null in one case: a try failed on the
+   * network, and the next found the session already completed, so the first
+   * went through but its answer was lost. Your server has the verdict either
+   * way (webhook, `GET /v1/sessions/:id`).
+   */
+  onComplete?: (result: VerificationResult | null) => void;
   onError?: (error: { code: string; message: string }) => void;
   /** Fires on each step change, for analytics. */
   onStep?: (step: Step) => void;
@@ -184,7 +190,7 @@ type Overlay =
   | { name: 'review'; kind: Kind; image: ImageFile }
   | { name: 'processing' }
   | { name: 'sending' }
-  | { name: 'result'; result: VerificationResult }
+  | { name: 'result'; result: VerificationResult | null }
   | { name: 'error'; failure: Failure };
 
 export function VerifNerFlow(props: VerifNerFlowProps) {
@@ -1381,14 +1387,15 @@ function Result({
   appName,
   foot,
 }: {
-  result: VerificationResult;
+  result: VerificationResult | null;
   showVerdict: boolean;
   appName?: string | undefined;
   foot: ReactNode;
 }) {
   const { palette, T } = useFlow();
   const [tone, icon, title, help]: ['ok' | 'warn' | 'bad', string, Key, Key] =
-    !showVerdict
+    // Without the answer there is no verdict to show, only that it was sent.
+    !showVerdict || !result
       ? ['ok', I.check, 'doneTitle', 'doneHelp']
       : result.verdict === 'verified'
         ? ['ok', I.check, 'verified', 'verifiedHelp']

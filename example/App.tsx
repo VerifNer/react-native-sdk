@@ -45,14 +45,15 @@ function Demo() {
     }
   }
 
-  async function finish(result: VerificationResult) {
-    // The result in the app is for display; your server decides.
+  async function finish(result: VerificationResult | null) {
+    // The result in the app is for display; your server decides. It is null
+    // when the photos went through but the answer was lost on the network.
     const r = await fetch(`${SERVER}/kyc/session/${session!.sessionId}`);
     const s = (await r.json()) as {
       status: string;
       result: { verdict: string } | null;
     };
-    setDone(`${result.id}: ${s.result?.verdict ?? s.status}`);
+    setDone(`${result?.id ?? 'sent'}: ${s.result?.verdict ?? s.status}`);
   }
 
   if (session && !done) {
