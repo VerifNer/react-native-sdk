@@ -198,7 +198,8 @@ Three things to get right:
   put it in a scroll view or under your own header.
 - **`onComplete` means "photos received", not "verified".** By default the
   person sees « Vérification envoyée ». Move them to a waiting screen and let
-  your server tell the app the outcome.
+  your server tell the app the outcome. `result` is null when the photos went
+  through but the answer was lost on the network; don't rely on it.
 
 `example/App.tsx` is this screen in full, and `example/server.mjs` a stand-in
 for step 1 (`VERIFNER_API_KEY=vn_test_… node example/server.mjs`).
@@ -328,7 +329,7 @@ sessions made, with its error code.
 | `showVerdict` | boolean | `false` | Show the verdict (verified, in review, not confirmed), never its reasons. By default: "Vérification envoyée" |
 | `pickImage` | `() => Promise<ImageFile \| null>` | | Offer the gallery for document photos (never the selfie) |
 | `removeFile` | `(uri: string) => unknown` | | Deletes a local file. Strongly recommended: the flow writes photos of the document and the face to the app's cache (camera shots, the quality gate's snapshots, the uploads) and deletes each one as soon as it is done with it. One line with your file library, e.g. `(uri) => RNFS.unlink(uri.replace('file://', ''))` or, with `expo-file-system`, `(uri) => new File(uri).delete()` |
-| `onComplete` | `(result) => void` | | `{ id, verdict, score, document_type, latency_ms, created_at }` |
+| `onComplete` | `(result) => void` | | `{ id, verdict, score, document_type, latency_ms, created_at }`, or null when the photos went through but the answer was lost |
 | `onError` | `({ code, message }) => void` | | An error shown to the person |
 | `onStep` | `(step) => void` | | `intro`, `document`, `prepare`, `front`, `back`, `chip`, `selfie`, `review`, `uploading`, `result`, `error` |
 | `onExit` | `() => void` | | Adds a close button on the last screen and on errors, and handles Android's back on the first screen |
@@ -373,11 +374,17 @@ const vn = createClient({ apiUrl, sessionId, clientToken });
 const session = await vn.session();                        // mode, status, branding, training
 const issue = await vn.precheck(frontUri, 'cni', 'front'); // 'ok', an issue, or null
 const out = await vn.verify({ front, back, selfie }, { onProgress: (f) => {} });
-if (out.ok) out.result.verdict; else out.error.code;
+if (out.ok) out.result?.verdict; else out.error.code;
 ```
 
 `verify` retries 5xx answers and dropped connections (1 s, 2 s; three tries
-in all) and never retries a 4xx. `prepareUpload(image, { stage, guide })`
+in all) and never retries a 4xx. It has no fixed time limit, since a slow
+connection can take minutes and still get there: a try is given up when it
+sends nothing for 30 s (`timeoutMs`), when the answer has not come 60 s after
+the last byte (`responseTimeoutMs`), or after 5 minutes in all
+(`maxUploadMs`). If a retry finds the session already completed, the try
+before it went through and only its answer was lost: `verify` returns
+`{ ok: true, result: null }`. `prepareUpload(image, { stage, guide })`
 crops, resizes and compresses a photo the same way the flow does.
 
 ## Another camera library
