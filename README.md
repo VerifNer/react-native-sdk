@@ -352,7 +352,7 @@ out keeps VerifNer's; `darkColors` replaces `colors` in the dark theme.
   appearance={{
     colors: {
       accent: '#f5a524',      // buttons, progress, selection, camera guides
-      onAccent: '#15120a',    // text on the accent
+      onAccent: '#15120a',    // text on the accent; left out, white or near-black, whichever reads better
       background: '#0c0d10',
       surface: '#16181d',     // cards, tips
       border: '#23262e',

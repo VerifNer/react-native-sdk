@@ -1,9 +1,33 @@
 import assert from 'node:assert/strict';
-import { fontFor, luminance, palette } from '../core/theme';
+import { fontFor, luminance, palette, textOn } from '../core/theme';
 
 test('luminance spans black to white', () => {
   assert.equal(luminance('#000000'), 0);
   assert.ok(Math.abs(luminance('#ffffff') - 1) < 1e-9);
+});
+
+test('text on a colour is whichever of white and ink contrasts more', () => {
+  // Dark accents keep white, VerifNer's blue included.
+  for (const c of ['#2e5bff', '#2563eb', '#7c3aed', '#e11d48', '#000000'])
+    assert.equal(textOn(c), '#ffffff', c);
+  // Mid tones the 0.55 cut-off gave white at about 2:1 now get ink.
+  for (const c of [
+    '#f59e0b',
+    '#f97316',
+    '#16a34a',
+    '#06b6d4',
+    '#84cc16',
+    '#ffffff',
+  ])
+    assert.equal(textOn(c), '#0b0c0e', c);
+});
+
+test('an orange accent gets ink, from the console or the app', () => {
+  assert.equal(palette('light', false, { color: '#f97316' }).onAcc, '#0b0c0e');
+  assert.equal(
+    palette('light', false, null, { colors: { accent: '#f97316' } }).onAcc,
+    '#0b0c0e'
+  );
 });
 
 test('the theme follows the option, then the phone; a branding wins', () => {
@@ -37,8 +61,8 @@ test("the app's colours apply over VerifNer's and the console's, per theme", () 
   assert.equal(light.acc, '#f5a524', 'the app wins over the console colour');
   assert.equal(
     light.onAcc,
-    '#ffffff',
-    'the same lightness rule as the console branding'
+    '#0b0c0e',
+    'the same contrast rule as the console branding'
   );
   assert.equal(
     palette('light', false, null, {
