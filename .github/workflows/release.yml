@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   github-release:
-    name: Create the GitHub Release from release notes
+    name: Create the GitHub Release from the changelog
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -17,7 +17,7 @@ jobs:
 
       # A pushed tag IS the release: this job keeps the GitHub Releases page
       # from drifting from the tags. It fails when the tag does not match
-      # package.json or release notes are missing for the version - the
+      # package.json or CHANGELOG.md has no section for the version - the
       # release steps in CONTRIBUTING.md require both, and a red run on the
       # tag is the tripwire that they were skipped.
       - name: Verify tag matches package.json and release notes, create release
@@ -37,13 +37,14 @@ jobs:
             echo "package.json has version $PKG_VERSION but the tag says $VERSION" >&2
             exit 1
           fi
-          if [ -f "release-notes/$VERSION.md" ]; then
-            cp "release-notes/$VERSION.md" /tmp/notes.md
-          else
-            awk -v ver="$VERSION" '$0 == "## " ver {f=1; next} /^## /{f=0} f' CHANGELOG.md > /tmp/notes.md
-          fi
+          # The version's section of CHANGELOG.md: "## [x.y.z] - date" (or the
+          # older "## x.y.z"), up to the next "## " heading.
+          awk -v ver="$VERSION" '
+            /^## / { f = ($0 == "## " ver || index($0, "## [" ver "]") == 1); next }
+            /^\[[^]]+\]: / { next }
+            f' CHANGELOG.md > /tmp/notes.md
           if ! grep -q '[^[:space:]]' /tmp/notes.md; then
-            echo "Missing release-notes/$VERSION.md or CHANGELOG.md section for $VERSION." >&2
+            echo "Missing a CHANGELOG.md section for $VERSION." >&2
             exit 1
           fi
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then

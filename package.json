@@ -25,6 +25,7 @@
     "vision-camera",
     "*.podspec",
     "ios",
+    "CHANGELOG.md",
     "android",
     "!**/__tests__",
     "!**/__fixtures__",
@@ -47,7 +48,13 @@
     "document-capture",
     "selfie",
     "niger",
-    "verifner"
+    "verifner",
+    "expo",
+    "nfc",
+    "liveness",
+    "passport",
+    "mrz",
+    "ekyc"
   ],
   "repository": {
     "type": "git",

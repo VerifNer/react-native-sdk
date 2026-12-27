@@ -19,7 +19,8 @@ internet to read.
   no MRZ, name, date of birth or document number read from one, in fixtures,
   tests, screenshots or logs. Use synthetic images or the ICAO specimen.
 - Describe reports generically, for example "a physical-device report" or "an
-  integrator", and keep the identifiable source only in the private tracker.
+  integrator", and keep anything that identifies the source out of the
+  repository.
 - Before posting or pushing, review the full text and every attached artifact.
   If any detail might identify a customer, person, account, or private system,
   stop and sanitize it first.

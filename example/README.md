@@ -36,7 +36,7 @@ example/
 
 ## Run it
 
-You need Node 20 or newer, a **test** key (console → Clés API; test keys never
+You need Node 22 or newer, a **test** key (console → Clés API; test keys never
 store images and never draw on the wallet), and a phone or emulator with a
 camera. Expo Go cannot load the camera: the example is a development build.
 
@@ -101,10 +101,9 @@ then `npm run android` again. iOS needs the NFC capability and two
 on the package itself (`"@verifner/react-native": "file:.."`) so that this
 native module is linked; its JavaScript still runs from `../src`.
 
-With a test key the chip is read and checked for real. On a local API, the
-Niger signers are only trusted when it runs with `TRUSTED_SIGNERS_DIR`
-(`infra/signers` in the platform repository); otherwise `chip_authenticity`
-warns that the root authority is not on file.
+With a test key the chip is read and checked for real. On a local API that
+does not have the issuing state's signers on file, `chip_authenticity` warns
+that the root authority is unknown.
 
 ## From here to your app
 

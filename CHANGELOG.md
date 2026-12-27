@@ -1,103 +1,107 @@
 # Changelog
 
-## Unreleased
+Every change an integrator can see, newest first. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/): until 0.1.0, an alpha may break
+the API, and the **Breaking** section says how.
 
-- **Breaking:** the package exports only its supported API: the flow and
-  its types, the API client, the camera adapter types, NFC reading, and
-  `version`. The internal helpers exported until now (quality gates, crop
-  geometry, `prepareUpload`, `t`, the face detector, liveness and country
-  helpers, `DEFAULT_FACE_MODEL_URL`, `PRECHECK_TIMEOUT_MS`) are gone.
-- `session()` throws `VerifNerApiError` (with `code` and `status`) when the
-  API answers with an error. `VerifNerErrorCode` types the `code` of
-  `onError`; `RetryReason`, `LivenessBurst` and `Direction` are exported for
-  the client's options.
-- `verify` takes a `signal`: aborting stops the upload and any retry still to
-  come. The flow aborts its upload when it unmounts; before, the retries went
-  on for about 30 s while the photos they read were being deleted.
-- Fixed: a double tap on the last button, or Retry while a send was on its
-  way, could start two uploads to the same session.
-- Fixed: switching the language in the flow fetched the session again each
-  time. A new `lang` from the app now switches the flow's language.
-- Fixed: when a crop failed half-way, the photo of the earlier try stayed in
-  the cache.
-- Android NFC: the reader starts and stops on the main thread, and its
-  worker thread is stopped when the app reloads.
-- In development, a warning says when `removeFile` is missing.
-- Fixed: the text on the accent colour (buttons, progress) was white on
-  any colour of luminance up to 0.55, so orange, green or sky blue accents
-  got white text at about 2:1. It is now white or near-black, whichever
-  contrasts more: dark accents keep white, VerifNer's blue included.
-  `onAccent` still sets it by hand.
-- `nfc` takes a policy: `'optional'` (what `true` means) or `'required'`.
-  With `optional` the person may go on without the chip; with `required`
-  there is no way round it, and a phone without a reader stops at « Ce
-  téléphone ne peut pas lire la puce ». NFC turned off on Android now gets
-  « Activez le NFC » with a button to the settings, and the step goes on by
-  itself once it is on (before, the step was silently left out). The step
-  says where the phone reads and where the chip is, and after three failed
-  readings offers going on without the chip first. `NfcPolicy` is exported.
-- The chip step shows where to hold the phone: an illustration of the back
-  of the phone on the document, its reader in the middle (Android) or at the
-  top (iPhone), on a card or a closed passport. Theme colours only.
-- Fixed: with the vision-camera adapter, a document shot with the phone held
-  flat or tilted could come out turned and cut, losing the MRZ on the back.
-  Photos now follow the screen (`outputOrientation="preview"`), so the crop
-  is always what the frame showed.
-- Under a document's frame, a line asks to turn the phone or the card until
-  it fills the frame.
-- Fixed: with `removeFile` passed as an inline function, a re-render of the
-  app deleted the photos waiting to be sent, and sending failed as « Pas de
-  connexion ». The flow now reads `removeFile` when it deletes.
+## [Unreleased]
+
+### Breaking
+
+- The package exports only its supported API: the flow and its types, the
+  API client, the camera adapter types, NFC reading, and `version`. The
+  internal helpers exported until now are gone: the quality gates, the crop
+  geometry, `prepareUpload`, `t`, the face detector, the liveness and
+  country helpers, `DEFAULT_FACE_MODEL_URL` and `PRECHECK_TIMEOUT_MS`.
+- The `branding` prop is deprecated and keeps only `color` and `theme`. The
+  logo, texts, button shape and screen switches come only from the console's
+  branding (Entreprise plan), sent with the session; before, the prop
+  replaced it entirely, and with it the console's. Use `appearance`.
+- TypeScript: `onComplete` and `VerifyOutcome` type `result` as
+  `VerificationResult | null` (see the lost-answer fix below).
+
+### Added
+
 - `appearance` puts the flow in the app's colours and fonts, on every plan:
   `colors` (accent, text on it, background, surface, border, three text
   tones), `darkColors` for the dark theme, and `fonts` by weight (`regular`,
   `medium`, `bold`, `heading`), since on Android each weight of a custom font
   is a family of its own. The app's colours apply over VerifNer's and over
   the console branding's colour.
-- **Breaking:** the `branding` prop is deprecated and keeps only `color` and
-  `theme`. The logo, texts, button shape and screen switches now come only
-  from the console's branding (Entreprise plan), sent with the session;
-  before, the prop replaced it entirely, and with it the console's.
-- The photo check sends a lighter copy of the photo (at most 1024 px,
-  quality 0.6, the uploads' own floor) instead of the upload itself: the API
-  shrinks what it gets to 1024 px before asking the model, so the advice is
-  the same and a slow connection sends much less. The copy is always
-  re-encoded, since a document cropped from the camera is often under
-  1024 px already. On a link at about 8 KB/s the full photo (about 206 KB)
-  took 33 s, long after its answer was given up at 7 s, and overlapped the
-  real upload. The copy is deleted once sent.
-- Once a photo check has been given up after 7 s, the flow skips the next
-  ones (the back of a card): the link is slow, and the upload that matters
-  gets the bandwidth. `client.precheck` takes `{ onTimeout }` to tell a
-  timeout from other failures.
-- Uploads no longer have a fixed 60 s limit, which a slow connection could
-  reach while still sending (56 s for one side, a selfie and liveness at about
-  13 KB/s). A try is now given up when it sends nothing for 30 s
-  (`timeoutMs`, which used to be the total) or past 5 minutes
-  (`maxUploadMs`). Once the progress reaches 100 % only the 5 minutes count:
-  in a test on a slow link the progress hit 100 % as soon as the bytes were
-  buffered, a 60 s wait for the answer then gave up on an upload still on its
-  way, and the photos were sent three times. `responseTimeoutMs` sets a
-  shorter wait for the answer when wanted.
-- A late timeout no longer turns a success into an error: when a try failed
-  on the network and the retry finds the session already completed
-  (409 `session_completed`), the first try went through. `verify` returns
-  `{ ok: true, result: null }`, the flow shows « Vérification envoyée » and
-  calls `onComplete(null)`. **Breaking for TypeScript:** `onComplete` and
-  `VerifyOutcome` now type `result` as `VerificationResult | null`.
-- The selfie's face detector ships in the package: on a slow connection the
-  240 KB cascade took minutes to download (React Native's `fetch` resolves
-  only once the whole body is in), so the face checks never came on.
-  `faceModel` now defaults to `'builtin'`, pico's `facefinder` cascade (MIT)
-  carried as base64 in `core/facefinder-data.ts`, written by
-  `scripts/facefinder.mjs` from a pinned commit and checked by its sha256:
-  the same file as cdn.verifner.com's. This adds about 330 KB of JavaScript
-  to the bundle. A URL still loads another cascade, now given up after 10 s
-  (`FACE_MODEL_TIMEOUT_MS`); a failed load is no longer kept, so the next
-  selfie tries again. `DEFAULT_FACE_MODEL_URL` is deprecated in favour of
-  `BUILTIN_FACE_MODEL` and `FACE_MODEL_URL`.
+- `nfc` takes a policy: `'optional'` (what `true` means) or `'required'`.
+  With `optional` the person may go on without the chip; with `required`
+  there is no way round it, and a phone without a reader stops at « Ce
+  téléphone ne peut pas lire la puce ». NFC turned off on Android gets
+  « Activez le NFC » with a button to the settings, and the step goes on by
+  itself once it is on. After three failed readings the step offers going on
+  without the chip first. `NfcPolicy` is exported.
+- The chip step shows where to hold the phone: the back of the phone on the
+  document, its reader in the middle (Android) or at the top (iPhone), on a
+  card or a closed passport.
+- Under a document's frame, a line asks to turn the phone or the card until
+  it fills the frame.
+- `VerifNerApiError` (`code`, `status`), thrown by `session()` when the API
+  answers with an error. `VerifNerErrorCode` types the `code` of `onError`.
+  `RetryReason`, `LivenessBurst` and `Direction` are exported for the
+  client's options.
+- `verify` takes a `signal`: aborting stops the upload and any retry still to
+  come, and `verify` rejects with an `AbortError`.
+- `precheck` takes `{ onTimeout }`, to tell a slow link from other failures.
+- In development, a warning when `removeFile` is missing.
 
-## 0.1.0-alpha.1
+### Changed
+
+- The selfie's face detector ships in the package: on a slow connection the
+  240 KB cascade took minutes to download, so the face checks never came on.
+  `faceModel` defaults to `'builtin'`, pico's `facefinder` cascade (MIT),
+  generated by `scripts/facefinder.mjs` from a pinned commit and checked by
+  its sha256. This adds about 330 KB of JavaScript. A URL still loads
+  another cascade, given up after 10 s; a failed load is tried again on the
+  next selfie.
+- Uploads no longer have a fixed 60 s limit, which a slow connection could
+  reach while still sending. A try is given up when it sends nothing for
+  30 s (`timeoutMs`, which used to be the total) or past 5 minutes
+  (`maxUploadMs`). Once the progress reaches 100 % only the 5 minutes count,
+  since the bytes may still be in the phone's buffers; `responseTimeoutMs`
+  sets a shorter wait for the answer.
+- The photo check sends a lighter copy of the photo (at most 1024 px,
+  quality 0.6) instead of the upload itself: the API shrinks what it gets to
+  1024 px anyway, so the advice is the same and a slow connection sends much
+  less. The copy is deleted once sent. Once a check has been given up after
+  7 s, the flow skips the next ones, so the upload gets the bandwidth.
+- The text on the accent colour (buttons, progress) is white or near-black,
+  whichever contrasts more. A fixed cut-off put white text on orange, green
+  or sky blue accents at about 2:1; dark accents, VerifNer's blue included,
+  keep white. `onAccent` still sets it by hand.
+- A new `lang` from the app switches the flow's language.
+
+### Fixed
+
+- With the vision-camera adapter, a document shot with the phone held flat
+  or tilted could come out turned and cut, losing the MRZ on the back.
+  Photos now follow the screen (`outputOrientation="preview"`), so the crop
+  is what the frame showed.
+- A late timeout turned a success into an error: when a try failed on the
+  network and the retry found the session already completed
+  (409 `session_completed`), the first try had gone through. `verify` now
+  returns `{ ok: true, result: null }`, and the flow shows « Vérification
+  envoyée » and calls `onComplete(null)`.
+- With `removeFile` passed as an inline function, a re-render of the app
+  deleted the photos waiting to be sent, and sending failed as « Pas de
+  connexion ».
+- Leaving the flow during an upload let its retries go on for about 30 s
+  while the photos they read were being deleted. The flow now aborts its
+  upload when it unmounts.
+- A double tap on the last button, or Retry while a send was on its way,
+  could start two uploads to the same session.
+- Switching the language in the flow fetched the session again each time.
+- When a crop failed half-way, the photo of the earlier try stayed in the
+  cache.
+- Android NFC: the reader starts and stops on the main thread, and its
+  worker thread is stopped when the app reloads.
+
+## [0.1.0-alpha.1] - 2026-12-22
 
 - The issuing country, as in `@verifner/web`: the document screen shows the
   country with its round flag and « Changer » opens a list (search in French
@@ -165,7 +169,7 @@
   React Native's own `SafeAreaView` leaves the flow under Android's system
   bars.
 
-## 0.1.0-alpha.0
+## [0.1.0-alpha.0] - 2026-10-03
 
 First alpha: the `@verifner/web` 0.5 flow for React Native.
 
@@ -180,3 +184,7 @@ First alpha: the `@verifner/web` 0.5 flow for React Native.
   progress and "Sécurisé par" switches), test-mode badge, training consent.
 - `createClient` for headless use; `CameraAdapter` interface with a
   `react-native-vision-camera` 4 adapter.
+
+[Unreleased]: https://github.com/VerifNer/react-native-sdk/compare/v0.1.0-alpha.1...HEAD
+[0.1.0-alpha.1]: https://github.com/VerifNer/react-native-sdk/compare/v0.1.0-alpha.0...v0.1.0-alpha.1
+[0.1.0-alpha.0]: https://github.com/VerifNer/react-native-sdk/releases/tag/v0.1.0-alpha.0

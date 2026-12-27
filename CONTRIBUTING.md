@@ -1,8 +1,7 @@
 # Contributing
 
-Contributions are always welcome, no matter how large or small!
-
-We want this community to be friendly and respectful to each other. Please follow it in all your interactions with the project. Before contributing, please read the [code of conduct](./CODE_OF_CONDUCT.md).
+Thank you for helping. Please read the [code of conduct](./CODE_OF_CONDUCT.md)
+first; it applies to every interaction with the project.
 
 ## Protect private information
 
@@ -12,8 +11,9 @@ verification or key identifiers; client tokens or API keys; private support
 details; private tracker keys; or links to private repositories and internal
 tools in issues, pull requests, comments, commits, screenshots, logs, fixtures,
 or release notes. Never attach a photo of a real identity document or a real
-face, or data read from one. Describe a report anonymously and share
-identifying context with maintainers only through an approved private channel.
+face, or data read from one: use a synthetic image or the ICAO specimen.
+Describe a report anonymously; if a maintainer needs more, they will ask for
+it by e-mail.
 
 Security issues follow [SECURITY.md](./SECURITY.md), never a public issue.
 
@@ -26,7 +26,15 @@ This is a single TypeScript package, managed with npm:
   `camera/` (the camera interface and image processing), `ui/` (the screens),
   `adapters/` (camera libraries, one entry point each).
 - Tests in `src/__tests__/`.
+- The optional NFC chip reader in `android/` and `ios/`, the package's only
+  native code, off unless the app turns it on ([docs/nfc.md](./docs/nfc.md)).
 - An integration example in `example/` (see its README).
+- `scripts/`: generators for files checked into `src/`
+  (`facefinder.mjs` writes the face cascade module, `country-names.mjs` the
+  country names). Each says how to run it at the top.
+
+Only what `src/index.ts` exports is public; everything else may change in any
+release. Adding an export is a promise to keep it: discuss it first.
 
 To get started, make sure you have the correct version of [Node.js](https://nodejs.org/) installed. See the [`.nvmrc`](./.nvmrc) file for the version used in this project.
 
@@ -80,33 +88,29 @@ SDK accepts is one the other accepts and the person reads the same words.
 French is the master copy. When you change one of them, say in the pull
 request whether the web SDK needs the same change.
 
-### Commit message convention
+### Commit messages
 
-We follow the [conventional commits specification](https://www.conventionalcommits.org/en) for our commit messages:
-
-- `fix`: bug fixes, e.g. fix the crop on landscape photos.
-- `feat`: new features, e.g. add a camera adapter.
-- `refactor`: code refactor, e.g. move the gate into a hook.
-- `docs`: changes into documentation, e.g. add usage example for the module.
-- `test`: adding or updating tests, e.g. cover the retry schedule.
-- `chore`: tooling changes, e.g. change CI config.
+A short first line saying what changes, in plain words, then the why when it
+is not obvious.
 
 ### Publishing to npm
 
 A pushed `v*` tag is the release. To publish a version:
 
-1. Set `version` in `package.json`.
-2. Write `release-notes/<version>.md` (or a `## <version>` section in
-   `CHANGELOG.md`), describing the change for integrators, anonymously.
+1. Set `version` in `package.json` and in `src/version.ts` (a test checks they
+   agree).
+2. In `CHANGELOG.md`, rename `## [Unreleased]` to `## [<version>] - <date>`,
+   start a new empty `## [Unreleased]`, and update the links at the bottom.
+   Write for integrators, anonymously.
 3. Merge, then tag the merge commit `v<version>` and push the tag.
 
 `.github/workflows/release.yml` checks that the tag matches `package.json` and
-that release notes exist, creates the GitHub Release (pre-releases such as
-`0.1.0-alpha.0` never take the Latest badge), and publishes to npm through
-trusted publishing once it is enabled: pre-releases under the `next`
-dist-tag, the highest stable version under `latest`. Until a stable version
-exists, the newest pre-release also takes `latest`, so a plain install never
-stays on an older alpha.
+that the changelog has a section for it, creates the GitHub Release from that
+section (pre-releases such as `0.1.0-alpha.0` never take the Latest badge),
+and publishes to npm through trusted publishing, with provenance:
+pre-releases under the `next` dist-tag, the highest stable version under
+`latest`. Until a stable version exists, the newest pre-release takes both
+`latest` and `next`, so a plain install never stays on an older alpha.
 
 ### Scripts
 
@@ -120,12 +124,10 @@ The `package.json` file contains various scripts for common tasks:
 
 ### Sending a pull request
 
-> **Working on your first pull request?** You can learn how from this _free_ series: [How to Contribute to an Open Source Project on GitHub](https://app.egghead.io/playlists/how-to-contribute-to-an-open-source-project-on-github).
-
-When you're sending a pull request:
-
-- Prefer small pull requests focused on one change.
-- Verify that linters and tests are passing.
-- Review the documentation to make sure it looks good.
-- Follow the pull request template when opening a pull request.
-- For pull requests that change the API or implementation, discuss with maintainers first by opening an issue.
+- Keep it small and focused on one change.
+- Make sure the type check, lint and tests pass.
+- Update the README (both languages) and the `## Unreleased` section of
+  `CHANGELOG.md` when the change is visible to integrators.
+- Follow the pull request template.
+- For a change to the public API or a new native dependency, open an issue
+  first.
