@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The photo check sends a 1024 px copy of the photo (quality 0.7) instead of
+  the upload itself: the API shrinks what it gets to 1024 px before asking
+  the model, so the advice is the same and a slow connection sends about a
+  third as much. On a link at about 8 KB/s the full photo (about 206 KB)
+  took 33 s, long after its answer was given up at 7 s, and overlapped the
+  real upload. The copy is deleted once sent.
 - Uploads no longer have a fixed 60 s limit, which a slow connection could
   reach while still sending (56 s for one side, a selfie and liveness at about
   13 KB/s). A try is now given up when it sends nothing for 30 s

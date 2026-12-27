@@ -68,6 +68,35 @@ export async function prepareUpload(
   }
 }
 
+/**
+ * Long edge of the photo check's copy: the API shrinks what it gets to 1024 px
+ * before asking the model, so a larger file only costs time on the network.
+ */
+export const PRECHECK_EDGE = 1024;
+
+/**
+ * The copy of a reviewed photo sent to the photo check: the whole image at
+ * 1024 px, quality 0.7, so the model sees what it saw before and a slow
+ * connection sends a third as much. Null when it cannot be made; the caller
+ * deletes it once sent.
+ */
+export async function precheckCopy(img: ImageFile): Promise<ImageFile | null> {
+  if (Math.max(img.width, img.height) <= PRECHECK_EDGE) return null;
+  try {
+    const r = await ImageEditor.cropImage(img.uri, {
+      offset: { x: 0, y: 0 },
+      size: { width: img.width, height: img.height },
+      displaySize: fitWithin(whole(img), PRECHECK_EDGE),
+      resizeMode: 'stretch',
+      quality: 0.7,
+      format: 'jpeg',
+    });
+    return { uri: r.uri, width: r.width, height: r.height };
+  } catch {
+    return null;
+  }
+}
+
 /** Long edge of a liveness frame, as in @verifner/web. */
 export const LIVENESS_EDGE = 320;
 

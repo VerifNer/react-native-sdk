@@ -36,7 +36,7 @@ import type {
   VerificationResult,
 } from '../api/types';
 import type { CameraAdapter } from '../camera/types';
-import { prepareUpload } from '../camera/process';
+import { precheckCopy, prepareUpload } from '../camera/process';
 import {
   afterChip,
   firstScreen,
@@ -430,6 +430,23 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
     [pickImage, fail, discard, scratch]
   );
 
+  // ── The photo check ───────────────────────────────────────────────────
+  // Advice only. It gets a 1024 px copy: what the API gives the model anyway.
+  const checkPhoto = useCallback(
+    async (
+      image: ImageFile,
+      side: 'front' | 'back'
+    ): Promise<PrecheckIssue | 'ok' | null> => {
+      const copy = await precheckCopy(image);
+      try {
+        return await client.precheck(copy ?? image, doc, side);
+      } finally {
+        if (copy) discard(copy.uri);
+      }
+    },
+    [client, doc, discard]
+  );
+
   // ── Sending ───────────────────────────────────────────────────────────
   const [progress, setProgress] = useState(0);
   const [retrying, setRetrying] = useState<'busy' | 'network' | null>(null);
@@ -595,7 +612,7 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
         share={share(overlay.kind === 'selfie' ? 'selfie' : overlay.kind)}
         precheck={
           precheck && overlay.kind !== 'selfie'
-            ? (side) => client.precheck(overlay.image, doc, side)
+            ? (side) => checkPhoto(overlay.image, side)
             : null
         }
         onRetake={() => {
