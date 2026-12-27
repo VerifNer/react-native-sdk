@@ -424,8 +424,11 @@ sends nothing for 30 s (`timeoutMs`) or after 5 minutes in all
 since the bytes may still be waiting in the phone's buffers;
 `responseTimeoutMs` sets a shorter wait for the answer if you want one. If a retry finds the session already completed, the try
 before it went through and only its answer was lost: `verify` returns
-`{ ok: true, result: null }`. `prepareUpload(image, { stage, guide })`
-crops, resizes and compresses a photo the same way the flow does.
+`{ ok: true, result: null }`. Pass `signal` (an `AbortSignal`) to stop an
+upload and its retries; `verify` then rejects with an `AbortError`.
+`session()` throws `VerifNerApiError` (`code`, `status`) on an API error and
+`NetworkError` when the API cannot be reached. Send JPEGs of about 1600 px on
+the long edge: the flow crops and compresses its own photos the same way.
 
 ## Another camera library
 

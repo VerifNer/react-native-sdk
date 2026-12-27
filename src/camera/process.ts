@@ -50,18 +50,24 @@ export async function prepareUpload(
     const region = crop ? cropRegion(crop.stage, img, crop.guide) : whole(img);
     const displaySize = fitWithin(region, MAX_EDGE);
     let out: ImageFile | null = null;
-    for (const quality of QUALITY_STEPS) {
-      const r = await ImageEditor.cropImage(img.uri, {
-        offset: { x: region.x, y: region.y },
-        size: { width: region.width, height: region.height },
-        displaySize,
-        resizeMode: 'stretch',
-        quality,
-        format: 'jpeg',
-      });
+    try {
+      for (const quality of QUALITY_STEPS) {
+        const r = await ImageEditor.cropImage(img.uri, {
+          offset: { x: region.x, y: region.y },
+          size: { width: region.width, height: region.height },
+          displaySize,
+          resizeMode: 'stretch',
+          quality,
+          format: 'jpeg',
+        });
+        if (out) discard(out.uri);
+        out = { uri: r.uri, width: r.width, height: r.height };
+        if (r.size <= TARGET_BYTES) break;
+      }
+    } catch (e) {
+      // A later try failed: the earlier, heavier one is not returned, so it goes.
       if (out) discard(out.uri);
-      out = { uri: r.uri, width: r.width, height: r.height };
-      if (r.size <= TARGET_BYTES) break;
+      throw e;
     }
     return out!;
   } finally {
@@ -147,11 +153,6 @@ export async function livenessFrame(
   }
 }
 
-/**
- * Score a preview frame: the guide's region for a document, the oval's for a
- * selfie, at probe size. Null when the frame cannot be read; the caller then
- * treats the frame as unknown, never as bad.
- */
 /** Width of the frame the face detector scans, as in @verifner/web. */
 export const FACE_PROBE_WIDTH = 180;
 
@@ -198,6 +199,11 @@ export async function probeFace(
   }
 }
 
+/**
+ * Score a preview frame: the guide's region for a document, the oval's for a
+ * selfie, at probe size. Null when the frame cannot be read; the caller then
+ * treats the frame as unknown, never as bad.
+ */
 export async function probeQuality(
   frame: ImageFile,
   stage: Size,

@@ -157,8 +157,8 @@ export function ChipStep({
     };
     void check();
     // Back from the settings: NFC may be on now.
-    const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active' && phaseNow.current === 'enable') void check();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && phaseNow.current === 'enable') void check();
     });
     return () => {
       alive.current = false;

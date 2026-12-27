@@ -72,6 +72,11 @@ export interface UploadOptions {
   retryDelayMs?: number;
   /** Wait after a 503, give or take 20 % (default 5000 ms). */
   busyWaitMs?: number;
+  /**
+   * Stops the upload and any retry still to come: `verify` then rejects with
+   * an error named `AbortError`. The flow aborts when it unmounts.
+   */
+  signal?: AbortSignal;
 }
 
 export interface PrecheckOptions {
@@ -116,6 +121,22 @@ export class NetworkError extends Error {
     this.name = 'NetworkError';
   }
 }
+
+/** Thrown by `session()` when the API answers with an error. */
+export class VerifNerApiError extends Error {
+  /** The API's error code, e.g. `session_expired`, or `http_<status>` when it gave none. */
+  readonly code: string;
+  readonly status: number;
+  constructor(code: string, status: number, message: string) {
+    super(message);
+    this.name = 'VerifNerApiError';
+    this.code = code;
+    this.status = status;
+  }
+}
+
+const abortError = () =>
+  Object.assign(new Error('The upload was aborted'), { name: 'AbortError' });
 
 export interface Client {
   session(): Promise<ClientSession>;
@@ -162,9 +183,10 @@ export function createClient(o: ClientOptions): Client {
       const body = (await r.json().catch(() => null)) as {
         error?: ApiError;
       } | null;
-      throw Object.assign(
-        new Error(body?.error?.message ?? `HTTP ${r.status}`),
-        { code: body?.error?.code ?? `http_${r.status}`, status: r.status }
+      throw new VerifNerApiError(
+        body?.error?.code ?? `http_${r.status}`,
+        r.status,
+        body?.error?.message ?? `HTTP ${r.status}`
       );
     }
     return (await r.json()) as ClientSession;
@@ -210,6 +232,7 @@ export function createClient(o: ClientOptions): Client {
     u: UploadOptions
   ): Promise<{ status: number; body: unknown }> {
     return new Promise((resolve, reject) => {
+      if (u.signal?.aborted) return reject(abortError());
       const form = new FormData();
       for (const k of ['front', 'back', 'selfie'] as const) {
         const f = files[k];
@@ -246,8 +269,15 @@ export function createClient(o: ClientOptions): Client {
         settled = true;
         if (timer !== undefined) clearTimeout(timer);
         clearTimeout(cap);
+        u.signal?.removeEventListener('abort', onAbort);
         then();
       };
+      const onAbort = () =>
+        settle(() => {
+          xhr.abort();
+          reject(abortError());
+        });
+      u.signal?.addEventListener('abort', onAbort);
       const giveUp = () =>
         settle(() => {
           xhr.abort();
@@ -297,7 +327,8 @@ export function createClient(o: ClientOptions): Client {
     for (let i = 1; ; i++) {
       try {
         last = await once(files, u);
-      } catch {
+      } catch (e) {
+        if (u.signal?.aborted) throw e;
         last = null;
       }
       const step = nextStep(last ? last.status : null, i, {
@@ -309,7 +340,19 @@ export function createClient(o: ClientOptions): Client {
       if (!step.retry) break;
       if (step.reason === 'network') uncertain = true;
       u.onRetry?.(i, step.reason);
-      await new Promise<void>((res) => setTimeout(res, step.waitMs));
+      await new Promise<void>((res) => {
+        if (u.signal?.aborted) return res();
+        const t = setTimeout(res, step.waitMs);
+        u.signal?.addEventListener(
+          'abort',
+          () => {
+            clearTimeout(t);
+            res();
+          },
+          { once: true }
+        );
+      });
+      if (u.signal?.aborted) throw abortError();
     }
     if (!last) throw new NetworkError();
     if (last.status === 201 || last.status === 200)

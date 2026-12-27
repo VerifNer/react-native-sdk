@@ -15,6 +15,7 @@ import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.modules.core.DeviceEventManagerModule
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * The Android side of `readChip` (src/nfc/reader.ts). Waits for the document
@@ -27,7 +28,7 @@ class VerifNerNfcModule(private val context: ReactApplicationContext) : ReactCon
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
 
-    /** The `read` call waiting for a document, answered exactly once. */
+    /** The `read` call waiting for a document, answered exactly once. Main thread only. */
     private var pending: Promise? = null
 
     override fun getName() = "VerifNerNfc"
@@ -47,8 +48,14 @@ class VerifNerNfcModule(private val context: ReactApplicationContext) : ReactCon
         promise.resolve(if (adapter == null) "unavailable" else if (adapter.isEnabled) "ready" else "disabled")
     }
 
+    // React Native calls modules on its own thread; `pending` and reader mode
+    // belong to the main thread, where `finish` also runs.
     @ReactMethod
     fun read(options: ReadableMap, promise: Promise) {
+        main.post { startReading(options, promise) }
+    }
+
+    private fun startReading(options: ReadableMap, promise: Promise) {
         val activity = context.currentActivity
         val adapter = adapter()
         if (activity == null || adapter == null || !adapter.isEnabled) {
@@ -63,11 +70,11 @@ class VerifNerNfcModule(private val context: ReactApplicationContext) : ReactCon
         pending = promise
         progress("waiting", 0.0)
 
-        var started = false
+        // Tags arrive on a binder thread.
+        val started = AtomicBoolean(false)
         val callback = NfcAdapter.ReaderCallback { tag: Tag ->
             // Only IsoDep (ISO 14443-4) chips can be travel documents; anything else is ignored and the wait goes on.
-            if (started || !tag.techList.contains(IsoDep::class.java.name)) return@ReaderCallback
-            started = true
+            if (!tag.techList.contains(IsoDep::class.java.name) || !started.compareAndSet(false, true)) return@ReaderCallback
             worker.execute {
                 try {
                     val chip = ChipReader.read(tag, number, birth, expiry, portrait, ::progress)
@@ -102,6 +109,7 @@ class VerifNerNfcModule(private val context: ReactApplicationContext) : ReactCon
 
     override fun invalidate() {
         finish { it.reject("cancelled", "The app was closed") }
+        worker.shutdownNow()
         super.invalidate()
     }
 

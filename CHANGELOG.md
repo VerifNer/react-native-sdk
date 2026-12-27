@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+- **Breaking:** the package exports only its supported API: the flow and
+  its types, the API client, the camera adapter types, NFC reading, and
+  `version`. The internal helpers exported until now (quality gates, crop
+  geometry, `prepareUpload`, `t`, the face detector, liveness and country
+  helpers, `DEFAULT_FACE_MODEL_URL`, `PRECHECK_TIMEOUT_MS`) are gone.
+- `session()` throws `VerifNerApiError` (with `code` and `status`) when the
+  API answers with an error. `VerifNerErrorCode` types the `code` of
+  `onError`; `RetryReason`, `LivenessBurst` and `Direction` are exported for
+  the client's options.
+- `verify` takes a `signal`: aborting stops the upload and any retry still to
+  come. The flow aborts its upload when it unmounts; before, the retries went
+  on for about 30 s while the photos they read were being deleted.
+- Fixed: a double tap on the last button, or Retry while a send was on its
+  way, could start two uploads to the same session.
+- Fixed: switching the language in the flow fetched the session again each
+  time. A new `lang` from the app now switches the flow's language.
+- Fixed: when a crop failed half-way, the photo of the earlier try stayed in
+  the cache.
+- Android NFC: the reader starts and stops on the main thread, and its
+  worker thread is stopped when the app reloads.
+- In development, a warning says when `removeFile` is missing.
 - Fixed: the text on the accent colour (buttons, progress) was white on
   any colour of luminance up to 0.55, so orange, green or sky blue accents
   got white text at about 2:1. It is now white or near-black, whichever
