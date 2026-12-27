@@ -20,5 +20,5 @@
     "verbatimModuleSyntax": false,
     "types": ["node", "jest"]
   },
-  "include": ["src", "example"]
+  "include": ["src"]
 }

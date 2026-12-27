@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "Nafa (démo VerifNer)",
+    "slug": "verifner-react-native-example",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "backgroundColor": "#0c0d10",
+    "ios": {
+      "bundleIdentifier": "com.verifner.example",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "com.verifner.example",
+      "edgeToEdgeEnabled": true
+    },
+    "plugins": [
+      [
+        "react-native-vision-camera",
+        {
+          "cameraPermissionText": "La caméra photographie votre pièce d'identité et votre visage pour vérifier votre identité.",
+          "enableMicrophonePermission": false
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": { "usesCleartextTraffic": true },
+          "ios": { "deploymentTarget": "15.1" }
+        }
+      ]
+    ]
+  }
+}

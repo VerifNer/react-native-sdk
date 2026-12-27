@@ -201,8 +201,10 @@ Three things to get right:
   your server tell the app the outcome. `result` is null when the photos went
   through but the answer was lost on the network; don't rely on it.
 
-`example/App.tsx` is this screen in full, and `example/server.mjs` a stand-in
-for step 1 (`VERIFNER_API_KEY=vn_test_… node example/server.mjs`).
+[`example/`](example/README.md) is a whole app built this way: an account
+screen whose badge follows the server, the flow in the app's colours, and a
+server that opens sessions, checks the webhook's signature and updates the
+account, with a developer panel showing each step.
 
 ## Step 5: your server reads the decision
 

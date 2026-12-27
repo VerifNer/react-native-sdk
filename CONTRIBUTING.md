@@ -66,8 +66,9 @@ Build the package (`lib/module` and `lib/typescript`) with:
 npm run build
 ```
 
-To try a change in an app, run `example/App.tsx` against `example/server.mjs`
-and a test key; see [`example/README.md`](./example/README.md). Changes that
+To try a change in an app, run the example app and its server with a test
+key; see [`example/README.md`](./example/README.md). The example runs the SDK
+from `src/`, so a change shows on the next reload. Changes that
 touch the camera or image processing must be tried on a physical Android and
 iOS device: emulators do not exercise the crop or the quality gate.
 

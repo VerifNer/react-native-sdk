@@ -210,9 +210,11 @@ Trois points à ne pas manquer :
   null quand les photos sont passées mais que la réponse s'est perdue sur le
   réseau : ne comptez pas dessus.
 
-`example/App.tsx` est cet écran en entier, et `example/server.mjs` un serveur
-de démonstration pour l'étape 1
-(`VERIFNER_API_KEY=vn_test_… node example/server.mjs`).
+[`example/`](example/README.md) est une application entière construite ainsi :
+un écran de compte dont le badge suit le serveur, le parcours aux couleurs de
+l'application, et un serveur qui ouvre les sessions, vérifie la signature du
+webhook et met le compte à jour, avec un panneau développeur qui montre chaque
+étape.
 
 ## Étape 5 : votre serveur lit la décision
 

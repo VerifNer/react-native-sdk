@@ -1,100 +1,135 @@
-// A whole integration in one screen: ask your server for a session, run the
-// flow, then ask your server for the verdict. Drop it into any React Native
-// app that has the peer dependencies installed (see the README).
-//
-// Android emulator: the host machine is 10.0.2.2, not localhost.
+// Nafa, a fictional fintech, verifies its users with VerifNer:
+//   1. the server opens a session with the secret key (server/server.mjs);
+//   2. the app shows <VerifNerFlow> with that session, in Nafa's colours;
+//   3. VerifNer sends the verdict to the server's webhook, which updates the
+//      account, and the app follows the account live.
+// The developer panel shows each step as it happens.
+import {
+  Inter_400Regular,
+  Inter_600SemiBold,
+  Inter_700Bold,
+} from '@expo-google-fonts/inter';
+import { JetBrainsMono_400Regular } from '@expo-google-fonts/jetbrains-mono';
+import {
+  SpaceGrotesk_500Medium,
+  SpaceGrotesk_700Bold,
+} from '@expo-google-fonts/space-grotesk';
+import { VerifNerFlow } from '@verifner/react-native';
+import { visionCamera } from '@verifner/react-native/vision-camera';
+import { File } from 'expo-file-system';
+import { useFonts } from 'expo-font';
+import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
-import { ActivityIndicator, Button, Text, View } from 'react-native';
-// Not React Native's own SafeAreaView, which does nothing on Android: since
-// Android 15 apps draw edge to edge, and the flow would sit under the status
-// and navigation bars.
+import { View } from 'react-native';
 import {
   SafeAreaProvider,
   SafeAreaView,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
-import { VerifNerFlow, type VerificationResult } from '../src';
-import { visionCamera } from '../src/adapters/vision-camera';
-
-const SERVER = 'http://10.0.2.2:3000';
-
-type Session = { sessionId: string; clientToken: string; apiUrl: string };
+import {
+  openSession,
+  resetAccount,
+  submitted,
+  type Scenario,
+  type Session,
+} from './src/api';
+import { DevPanel } from './src/components/DevPanel';
+import { Home } from './src/screens/Home';
+import { C, flowAppearance } from './src/theme';
+import { useServer } from './src/useServer';
 
 export default function App() {
+  const [fonts] = useFonts({
+    Inter_400Regular,
+    Inter_600SemiBold,
+    Inter_700Bold,
+    SpaceGrotesk_500Medium,
+    SpaceGrotesk_700Bold,
+    JetBrainsMono_400Regular,
+  });
   return (
     <SafeAreaProvider>
-      <Demo />
+      <StatusBar style="light" />
+      {fonts ? <Nafa /> : <View style={{ flex: 1, backgroundColor: C.bg }} />}
     </SafeAreaProvider>
   );
 }
 
-function Demo() {
+function Nafa() {
   const insets = useSafeAreaInsets();
+  const server = useServer();
   const [session, setSession] = useState<Session | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [done, setDone] = useState<string | null>(null);
+  const [scenario, setScenario] = useState<Scenario | null>(null);
+  const [devOpen, setDevOpen] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  async function start() {
-    setLoading(true);
-    setDone(null);
+  async function verify() {
+    setStarting(true);
+    setError(null);
     try {
-      const r = await fetch(`${SERVER}/kyc/session`, { method: 'POST' });
-      setSession((await r.json()) as Session);
+      setSession(await openSession(scenario));
+    } catch (e) {
+      setError(
+        'Impossible d’ouvrir une session. Le serveur de démo a-t-il une clé de test ?'
+      );
+      server.addLocal('Session refusée par le serveur', String(e));
     } finally {
-      setLoading(false);
+      setStarting(false);
     }
   }
 
-  async function finish(result: VerificationResult | null) {
-    // The result in the app is for display; your server decides. It is null
-    // when the photos went through but the answer was lost on the network.
-    const r = await fetch(`${SERVER}/kyc/session/${session!.sessionId}`);
-    const s = (await r.json()) as {
-      status: string;
-      result: { verdict: string } | null;
-    };
-    setDone(`${result?.id ?? 'sent'}: ${s.result?.verdict ?? s.status}`);
-  }
-
-  if (session && !done) {
+  if (session) {
     return (
       <VerifNerFlow
-        // The flow paints its own background behind the system bars and
-        // keeps its content clear of them.
-        style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}
         sessionId={session.sessionId}
         clientToken={session.clientToken}
         apiUrl={session.apiUrl}
         camera={visionCamera}
-        // Reads the document's chip after the photos, when the app was
-        // built with the NFC reader (docs/nfc.md); otherwise nothing changes.
-        nfc
         lang="fr"
-        onComplete={(r) => void finish(r)}
-        onError={(e) => console.warn('verifner', e.code)}
-        onStep={(s) => console.log('step', s)}
+        theme="dark"
+        // Nafa's colours and fonts (src/theme.ts).
+        appearance={flowAppearance}
+        // The flow deletes each photo it wrote as soon as it is done with it.
+        removeFile={(uri) => new File(uri).delete()}
+        style={{
+          paddingTop: insets.top,
+          paddingBottom: insets.bottom,
+          backgroundColor: C.bg,
+        }}
+        // Only "the photos went through": the verdict reaches the server by
+        // webhook, and the account follows it.
+        onComplete={() => void submitted(session.sessionId).catch(() => {})}
+        onError={(e) => server.addLocal('Erreur dans le parcours', e.code)}
         onExit={() => setSession(null)}
       />
     );
   }
+
   return (
-    <SafeAreaView style={{ flex: 1 }}>
-      <View
-        style={{
-          flex: 1,
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 16,
-          padding: 24,
-        }}
-      >
-        {done ? <Text>{done}</Text> : null}
-        {loading ? (
-          <ActivityIndicator />
-        ) : (
-          <Button title="Vérifier mon identité" onPress={() => void start()} />
-        )}
-      </View>
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: C.bg }}
+      edges={['top', 'bottom']}
+    >
+      <Home
+        status={server.account?.status ?? null}
+        online={server.online}
+        starting={starting}
+        error={error}
+        onVerify={() => void verify()}
+        onOpenDev={() => setDevOpen(true)}
+      />
+      <DevPanel
+        visible={devOpen}
+        onClose={() => setDevOpen(false)}
+        online={server.online}
+        api={server.api}
+        webhook={server.webhook}
+        log={server.log}
+        scenario={scenario}
+        onScenario={setScenario}
+        onReset={() => void resetAccount().catch(() => {})}
+      />
     </SafeAreaView>
   );
 }
