@@ -13,3 +13,8 @@ privately, never in a public issue, pull request or discussion.
 We acknowledge reports within three working days and keep you informed until
 a fix is released. Only the latest published version receives security
 fixes during the alpha.
+
+## Assessment
+
+How the SDK stands against OWASP MASVS (MAS-L1), control by control, and
+what remains for the app that embeds it: [docs/security/masvs.md](docs/security/masvs.md).

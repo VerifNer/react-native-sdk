@@ -592,6 +592,8 @@ de consentement renvoie à votre politique de confidentialité quand la
 personnalisation de la console en indique une. Ce que VerifNer conserve, et
 combien de temps, est décrit dans la
 [référence sur la conservation des données](https://docs.verifner.com/reference/data-retention).
+Comment le SDK se situe face à l'OWASP MASVS (MAS-L1), et ce qui reste à
+votre application : [docs/security/masvs.md](docs/security/masvs.md) (en anglais).
 
 ## Ce que le SDK fait pour vous
 

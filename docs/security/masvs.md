@@ -1,0 +1,206 @@
+# OWASP MASVS self-assessment
+
+How `@verifner/react-native` stands against the
+[OWASP Mobile Application Security Verification Standard](https://mas.owasp.org/MASVS/)
+(MASVS 2.1), at the **MAS-L1** testing profile. MAS-L1 is the baseline that
+every app handling sensitive data should meet.
+
+This is a self-assessment, written from the source code. It is not a
+certification, and no third party has audited it. It covers the SDK only:
+it does not cover the app that embeds it or the VerifNer API. An app passes
+MASVS as a whole, so each control below says what the SDK does and what
+remains for the integrating app.
+
+Assessed version: the `main` branch after 0.1.0-alpha.2.
+
+## Summary
+
+| Group      | MAS-L1 status for the SDK                          | Left to the integrating app                                   |
+| ---------- | -------------------------------------------------- | ------------------------------------------------------------- |
+| STORAGE    | Met when the app passes `removeFile`               | Pass `removeFile`; keep its own backups free of identity data |
+| CRYPTO     | Met: the SDK does no cryptography of its own       | Nothing                                                       |
+| AUTH       | Met                                                | Keep the secret key on its server                             |
+| NETWORK    | Met (HTTPS only in release builds)                 | Do not allow cleartext traffic in release builds              |
+| PLATFORM   | Met                                                | Nothing                                                       |
+| CODE       | Met                                                | Keep the SDK and its peer dependencies up to date             |
+| RESILIENCE | Out of the L1 profile, and out of the SDK's design | Nothing for L1                                                |
+| PRIVACY    | Met                                                | Tell the person why they are verified                         |
+
+## MASVS-STORAGE
+
+**STORAGE-1: the app securely stores sensitive data.**
+
+The SDK stores nothing durable. It uses no preferences, keychain, database
+or AsyncStorage, and it saves no data between sessions.
+
+Photos are the only files it handles: the document shots, the selfie, the
+liveness frames and the cropped uploads.
+
+- **Where they live:** the camera library and the image editor write them to
+  the app's private cache (`cacheDir` on Android, the temporary directory on
+  iOS). Other apps cannot read them.
+- **Backups:** neither location is included in Android Auto Backup or in
+  iCloud and device backups.
+- **Deletion:** the flow deletes each file as soon as it is done with it
+  (`src/files.ts`): a refused shot at once, the uploads after sending, and
+  everything when the flow closes.
+- **What the app must do:** React Native has no file API of its own, so
+  deletion uses the app's `removeFile` prop (one line with `expo-file-system`
+  or `react-native-fs`). Without it, the files stay in the cache until the
+  system clears it, and a development build warns about this.
+
+Other data stays in memory only and is dropped when the flow closes:
+
+- the session id and client token;
+- the MRZ key read for the chip;
+- the chip's files;
+- the result shown to the person.
+
+**STORAGE-2: the app prevents leakage of sensitive data.**
+
+- **Logs:** the SDK writes one log line, a development-only warning when
+  `removeFile` is missing. It never logs a token, an image, an MRZ or a
+  field read from a document. The native NFC modules log nothing.
+- **Clipboard and screenshots:** nothing is copied to the clipboard. The SDK
+  does not block screenshots; that is the app's choice (`FLAG_SECURE` on
+  Android).
+- **Errors:** the errors passed to `onError` carry a code and a message,
+  never personal data.
+
+## MASVS-CRYPTO
+
+**CRYPTO-1 and CRYPTO-2: strong cryptography and key management.**
+
+The SDK implements no cryptography and holds no long-lived key.
+
+- **Transport:** TLS comes from the operating system's network stack.
+- **Chip access:** reading the chip uses ICAO 9303 access control (PACE,
+  then BAC). It is implemented by JMRTD and Bouncy Castle on Android and by
+  NFCPassportReader on iOS. The key is derived from the MRZ for the duration
+  of one read.
+- **No decision on the phone:** the phone does not verify the chip's
+  signatures. It sends the raw files to the API, which does passive
+  authentication on the server (`docs/nfc.md`).
+
+## MASVS-AUTH
+
+**AUTH-1: secure authentication and authorization.**
+
+- **The secret key never reaches the app.** The integrator's server opens
+  the session with its secret key. The SDK only ever receives a session id
+  and a client token. No option of the SDK accepts a secret key.
+- **The client token is narrow:** it is valid for one session, for 15
+  minutes, for one use, and only for that session's upload routes.
+- **The verdict is not decided in the app.** The result the app shows is for
+  display only. The integrator decides from the webhook or from
+  `GET /v1/sessions/:id` on its server, so a modified app cannot approve
+  itself.
+
+AUTH-2 (local authentication) and AUTH-3 (step-up authentication) do not
+apply: the SDK has no local sign-in, and AUTH-3 is outside MAS-L1.
+
+## MASVS-NETWORK
+
+**NETWORK-1: the app secures all network traffic.**
+
+- **HTTPS only:** a release build sends nothing to an `apiUrl` that does not
+  start with `https://`. Every call fails with `insecure_api_url` before any
+  photo or token is sent (`insecureApiUrl` in `src/api/client.ts`).
+  Development builds also accept `http://`, for a local API.
+- **Few destinations:** API calls go only to `apiUrl`. The country picker's
+  flag images load over HTTPS from cdn.verifner.com unless the `flags` prop
+  points elsewhere, and `faceModel` downloads nothing unless the app gives it
+  a URL. There are no analytics, no crash reporting and no other endpoints.
+- **The operating system enforces it too:** Android 9 and newer refuses
+  cleartext traffic unless the app allows it, and iOS App Transport Security
+  does the same.
+
+**NETWORK-2 (certificate pinning) is outside MAS-L1.** The SDK does not pin
+certificates: pinning in a library breaks every app that embeds it whenever
+the API's certificate rotates.
+
+## MASVS-PLATFORM
+
+**PLATFORM-1: secure use of IPC mechanisms.**
+
+- **No IPC surface:** the SDK registers no activity, service, broadcast
+  receiver, content provider or deep link. Its Android manifest is empty.
+- **Links opened:**
+  - the system settings (camera permission, NFC);
+  - the organisation's privacy policy, from the session's branding, which is
+    opened only when it is an `https://` link.
+
+**PLATFORM-2: secure use of WebViews.** The SDK uses no WebView.
+
+**PLATFORM-3: secure use of the user interface.** Nothing sensitive is
+shown beyond what the person is photographing. The result screen never
+shows the reasons for a verdict.
+
+## MASVS-CODE
+
+**CODE-1: up-to-date platform.** Android 7.0 (API 24) or newer; iOS at React
+Native's minimum, 15.1 or newer with the NFC reader.
+
+**CODE-2 (forced updates) is outside MAS-L1.** It belongs to the app in any
+case.
+
+**CODE-3: no components with known vulnerabilities.**
+
+- **Dependencies:** one runtime dependency (`jpeg-js`). The rest are
+  peer dependencies that the app chooses and updates.
+- **Checks:** `npm audit --omit=dev` reports no known vulnerability. Dependabot
+  watches the npm dependencies and the GitHub Actions, and CI runs on every
+  change.
+- **Releases:** packages are published from CI through npm trusted
+  publishing, never from a laptop.
+
+**CODE-4: untrusted input is validated.** Everything the API returns is
+read defensively:
+
+- unknown fields are ignored and unknown error codes fall back to a generic
+  error;
+- a branding colour that is not a `#RRGGBB` value is ignored;
+- the privacy link must be `https://`;
+- chip files are passed through untouched to the API and never parsed on
+  the phone beyond what the reader needs.
+
+## MASVS-RESILIENCE
+
+Out of the MAS-L1 profile (it is the separate MAS-R profile), and out of the
+SDK's design on purpose. Every decision is made on the server:
+
+- the face match, liveness and document checks run in the API;
+- the chip's signatures are verified by the API;
+- the verdict is read by the integrator's server.
+
+A tampered app can at most send other photos, which the API then judges like
+any others. It cannot change a verdict.
+
+## MASVS-PRIVACY
+
+- **PRIVACY-1, minimal access:** the camera, and NFC only when the app turns
+  the chip reader on. No location, contacts, storage or microphone.
+- **PRIVACY-2, no identification beyond the purpose:**
+  - no advertising identifiers;
+  - no device fingerprinting;
+  - no analytics.
+- **PRIVACY-3, transparency:** the welcome screen's consent line says what
+  the photos are used for, and links the organisation's privacy policy when
+  it has one. When the organisation allows model training, the line says so.
+  An organisation that turns the welcome screen off in the console takes on
+  that notice in its own app.
+- **PRIVACY-4, user control:** the person can stop at any step. A photo goes
+  to the API only once they have taken it: the photo check on the review
+  screen, then the upload. Deletion and access requests go to the
+  organisation that asked for the verification, under its own policy.
+
+## Open items
+
+- **Automatic deletion:** deleting the photos without `removeFile` would
+  need a small native module. It is not built yet.
+- **iOS logging:** NFCPassportReader's own log level has not yet been checked
+  on a device.
+- **iPhone testing:** the iOS build compiles but has not yet been run on an
+  iPhone.
+- **Penetration testing:** an independent penetration test belongs to the
+  MAS-L2 profile and has not been done.

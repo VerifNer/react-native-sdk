@@ -14,6 +14,10 @@ the API, and the **Breaking** section says how.
   session error and `onError` receives `insecure_api_url`, as do the client's
   `session()` and `verify()`. Development builds (`__DEV__`) still accept
   `http://`, for a local API.
+- The organisation's privacy link on the welcome screen opens only when it is
+  an `https://` link.
+- `docs/security/masvs.md`: an OWASP MASVS (MAS-L1) self-assessment of the
+  SDK, control by control, with what the integrating app must do.
 
 ## [0.1.0-alpha.2] - 2026-12-27
 

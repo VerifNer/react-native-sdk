@@ -563,6 +563,8 @@ nothing unless you give it a URL. The consent line links to your privacy
 notice when the console's branding sets one.
 What VerifNer keeps, and for how long, is in the
 [data retention reference](https://docs.verifner.com/reference/data-retention).
+How the SDK stands against OWASP MASVS (MAS-L1), and what your app must do:
+[docs/security/masvs.md](docs/security/masvs.md).
 
 ## What the SDK does for you
 

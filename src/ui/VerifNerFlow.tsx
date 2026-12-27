@@ -1042,8 +1042,12 @@ function Consent({
       (training ? ` ${T('trainingExtra')}` : '')
     : T(training ? 'consentTraining' : 'consent');
   // A branded flow links the organisation's policy; VerifNer's own explains the training copy.
+  // Only an https:// link is opened: the URL comes from the network, and
+  // another scheme could open another app.
   const url = app
-    ? brand?.privacy_url || null
+    ? brand?.privacy_url && /^https:\/\//i.test(brand.privacy_url)
+      ? brand.privacy_url
+      : null
     : training
       ? 'https://docs.verifner.com/reference/data-retention'
       : null;
