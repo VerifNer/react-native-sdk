@@ -554,7 +554,10 @@ What leaves the phone, and only to `apiUrl`, with the session's client token:
 
 What stays on the phone: the photos the flow writes to the app's cache until
 it is done with them. With `removeFile` it deletes each one at once; without
-it they stay until the OS clears the cache.
+it they stay until the OS clears the cache. On Android 7 to 10 the cropped
+copies may sit in the app's external cache, which apps holding the storage
+permission can read on those versions; the
+[security assessment](docs/security/masvs.md) explains this.
 
 The SDK sends no analytics, no crash reports and no device identifiers, and
 calls no other server. The flags of the country picker come from

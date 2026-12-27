@@ -1,6 +1,6 @@
 {
   "name": "@verifner/react-native",
-  "version": "0.1.0-alpha.2",
+  "version": "0.1.0-alpha.3",
   "description": "VerifNer React Native SDK: guided document and selfie capture for identity verification",
   "source": "./src/index.ts",
   "main": "./lib/module/index.js",
