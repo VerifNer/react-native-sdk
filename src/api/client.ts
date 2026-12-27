@@ -60,7 +60,11 @@ export interface UploadOptions {
    * 30 s). A slow upload that keeps moving is never cut, whatever its length.
    */
   timeoutMs?: number;
-  /** Once everything is sent, how long to wait for the answer (default 60 s). */
+  /**
+   * Once everything is sent, how long to wait for the answer. Default none:
+   * "sent" means handed to the phone's network stack, which on a slow link
+   * may hold much of the upload for a while yet, so only `maxUploadMs` applies.
+   */
   responseTimeoutMs?: number;
   /** The most one try may take, sending and answer together (default 5 min). */
   maxUploadMs?: number;
@@ -68,6 +72,11 @@ export interface UploadOptions {
   retryDelayMs?: number;
   /** Wait after a 503, give or take 20 % (default 5000 ms). */
   busyWaitMs?: number;
+}
+
+export interface PrecheckOptions {
+  /** Called when the answer is given up after `PRECHECK_TIMEOUT_MS`: the link is slow. */
+  onTimeout?: () => void;
 }
 
 export type VerifyOutcome =
@@ -84,8 +93,6 @@ export const MRZ_KEY_TIMEOUT_MS = 10_000;
 
 /** An upload that sends nothing for this long is given up. */
 export const UPLOAD_STALL_MS = 30_000;
-/** Once the photos are sent, the API's own work: the pipeline, a model call. */
-export const UPLOAD_RESPONSE_MS = 60_000;
 /** One try never takes longer than this, however slowly it moves. */
 export const UPLOAD_MAX_MS = 5 * 60_000;
 
@@ -115,7 +122,8 @@ export interface Client {
   precheck(
     image: ImageFile | string,
     document: 'cni' | 'cni_old' | 'passport',
-    side: 'front' | 'back'
+    side: 'front' | 'back',
+    o?: PrecheckOptions
   ): Promise<PrecheckIssue | 'ok' | null>;
   verify(files: UploadFiles, o?: UploadOptions): Promise<VerifyOutcome>;
   /**
@@ -165,7 +173,8 @@ export function createClient(o: ClientOptions): Client {
   async function precheck(
     image: ImageFile | string,
     document: 'cni' | 'cni_old' | 'passport',
-    side: 'front' | 'back'
+    side: 'front' | 'back',
+    po: PrecheckOptions = {}
   ): Promise<PrecheckIssue | 'ok' | null> {
     const form = new FormData();
     form.append('image', filePart(image, side));
@@ -189,6 +198,7 @@ export function createClient(o: ClientOptions): Client {
         ? (body.issue as PrecheckIssue)
         : null;
     } catch {
+      if (ctrl.signal.aborted) po.onTimeout?.();
       return null;
     } finally {
       clearTimeout(timer);
@@ -223,10 +233,12 @@ export function createClient(o: ClientOptions): Client {
       xhr.setRequestHeader('authorization', auth);
       // No fixed total: on a slow link a whole upload can take minutes and
       // still be fine. Give up when nothing has been sent for `stall`, or
-      // when the answer is late once everything is sent, or past `max`.
+      // past `max`. Once the progress says everything is sent, only `max`
+      // counts (or `responseTimeoutMs` when given): the bytes may still sit in
+      // the phone's buffers, and giving up then sends them all again.
       xhr.timeout = 0;
       const stall = u.timeoutMs ?? UPLOAD_STALL_MS;
-      const answer = u.responseTimeoutMs ?? UPLOAD_RESPONSE_MS;
+      const answer = u.responseTimeoutMs;
       let settled = false;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const settle = (then: () => void) => {
@@ -241,10 +253,10 @@ export function createClient(o: ClientOptions): Client {
           xhr.abort();
           reject(new NetworkError('timeout'));
         });
-      const arm = (ms: number) => {
+      const arm = (ms: number | undefined) => {
         if (settled) return;
         if (timer !== undefined) clearTimeout(timer);
-        timer = setTimeout(giveUp, ms);
+        timer = ms === undefined ? undefined : setTimeout(giveUp, ms);
       };
       const cap = setTimeout(giveUp, u.maxUploadMs ?? UPLOAD_MAX_MS);
       if (xhr.upload) {
@@ -255,8 +267,8 @@ export function createClient(o: ClientOptions): Client {
           arm(known && e.loaded >= e.total ? answer : stall);
         };
       } else {
-        // No progress to watch: one deadline for the whole try, as before.
-        arm(Math.max(stall, answer));
+        // No progress to watch: only `max`, or the answer delay when given.
+        arm(answer);
       }
       xhr.onload = () =>
         settle(() => {

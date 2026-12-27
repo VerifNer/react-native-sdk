@@ -7,6 +7,7 @@ export {
   PRECHECK_TIMEOUT_MS,
   type Client,
   type ClientOptions,
+  type PrecheckOptions,
   type UploadFiles,
   type UploadOptions,
   type VerifyOutcome,

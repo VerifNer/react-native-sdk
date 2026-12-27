@@ -2,12 +2,27 @@
 
 ## Unreleased
 
+- The photo check sends a lighter copy of the photo (at most 1024 px,
+  quality 0.6, the uploads' own floor) instead of the upload itself: the API
+  shrinks what it gets to 1024 px before asking the model, so the advice is
+  the same and a slow connection sends much less. The copy is always
+  re-encoded, since a document cropped from the camera is often under
+  1024 px already. On a link at about 8 KB/s the full photo (about 206 KB)
+  took 33 s, long after its answer was given up at 7 s, and overlapped the
+  real upload. The copy is deleted once sent.
+- Once a photo check has been given up after 7 s, the flow skips the next
+  ones (the back of a card): the link is slow, and the upload that matters
+  gets the bandwidth. `client.precheck` takes `{ onTimeout }` to tell a
+  timeout from other failures.
 - Uploads no longer have a fixed 60 s limit, which a slow connection could
   reach while still sending (56 s for one side, a selfie and liveness at about
   13 KB/s). A try is now given up when it sends nothing for 30 s
-  (`timeoutMs`, which used to be the total), when the answer has not come
-  60 s after the last byte (`responseTimeoutMs`), or past 5 minutes
-  (`maxUploadMs`).
+  (`timeoutMs`, which used to be the total) or past 5 minutes
+  (`maxUploadMs`). Once the progress reaches 100 % only the 5 minutes count:
+  in a test on a slow link the progress hit 100 % as soon as the bytes were
+  buffered, a 60 s wait for the answer then gave up on an upload still on its
+  way, and the photos were sent three times. `responseTimeoutMs` sets a
+  shorter wait for the answer when wanted.
 - A late timeout no longer turns a success into an error: when a try failed
   on the network and the retry finds the session already completed
   (409 `session_completed`), the first try went through. `verify` returns

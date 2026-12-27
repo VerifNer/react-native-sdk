@@ -3,6 +3,7 @@
 // 300 KB for 3G (the same budget as @verifner/web), and make the small probes
 // the live quality gate scores.
 import ImageEditor from '@react-native-community/image-editor';
+import { Image } from 'react-native';
 import type { ImageFile } from '../api/types';
 import {
   cropRegion,
@@ -65,6 +66,54 @@ export async function prepareUpload(
     return out!;
   } finally {
     if (files.ownSource) discard(img.uri);
+  }
+}
+
+/**
+ * Long edge of the photo check's copy: the API shrinks what it gets to 1024 px
+ * before asking the model, so a larger file only costs time on the network.
+ */
+export const PRECHECK_EDGE = 1024;
+
+/** The photo check's copy is re-encoded at the uploads' own floor, which keeps the MRZ legible. */
+export const PRECHECK_QUALITY = 0.6;
+
+/** The size of a file as displayed, with its EXIF rotation applied. */
+export type SizeOf = (uri: string) => Promise<Size>;
+const displayedSize: SizeOf = (uri) =>
+  new Promise((resolve, reject) =>
+    Image.getSize(uri, (width, height) => resolve({ width, height }), reject)
+  );
+
+/**
+ * The copy of a reviewed photo sent to the photo check: the whole image, at
+ * most 1024 px and at quality 0.6, so the model sees what it saw before and
+ * a slow connection sends much less. Always re-encoded: a document cropped
+ * from the camera is often under 1024 px already, and the upload's first try
+ * is quality 0.85. Null when it cannot be made; the caller deletes it.
+ *
+ * The size comes from the file as displayed, not from `img`: on Android the
+ * upload keeps the camera's EXIF rotation, and the image editor reports its
+ * stored size, sideways for a portrait shot; cropping "the whole image" with
+ * that size then falls outside it once the editor applies the rotation.
+ */
+export async function precheckCopy(
+  img: ImageFile,
+  sizeOf: SizeOf = displayedSize
+): Promise<ImageFile | null> {
+  try {
+    const shown = await sizeOf(img.uri);
+    const r = await ImageEditor.cropImage(img.uri, {
+      offset: { x: 0, y: 0 },
+      size: shown,
+      displaySize: fitWithin(shown, PRECHECK_EDGE),
+      resizeMode: 'stretch',
+      quality: PRECHECK_QUALITY,
+      format: 'jpeg',
+    });
+    return { uri: r.uri, width: r.width, height: r.height };
+  } catch {
+    return null;
   }
 }
 

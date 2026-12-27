@@ -333,7 +333,7 @@ votre clé et vos sessions, avec son code d'erreur.
 | `fontFamily` | string | police système | Une police enregistrée dans votre application |
 | `branding` | object | celui de l'application | Couleur, logo, forme des boutons, thème, textes. Se règle normalement dans la console (Personnalisation) et arrive avec la session ; cette propriété le remplace. Formule Entreprise |
 | `autoCapture` | boolean | `false` | Les photos du document se prennent seules dès que l'image est nette et stable. Par défaut, la personne appuie sur un déclencheur qui s'allume quand la vue est bonne |
-| `precheck` | boolean | `true` | Sur « Vérifiez la photo », le modèle de vision de VerifNer dit quoi corriger (mauvais côté, document coupé, reflet…). Un conseil, jamais bloquant |
+| `precheck` | boolean | `true` | Sur « Vérifiez la photo », le modèle de vision de VerifNer dit quoi corriger (mauvais côté, document coupé, reflet…). Un conseil, jamais bloquant. Il reçoit une copie allégée de la photo (1024 px au plus, qualité 0,6), et dès qu'une vérification reste 7 s sans réponse les suivantes sont sautées, pour qu'une connexion lente garde son débit pour l'envoi |
 | `liveness` | boolean | `true` | Après le selfie, la personne tourne la tête à gauche et à droite dans un ordre tiré au hasard (environ 6 s) pendant que la caméra prend de petites images, envoyées avec le selfie pour le contrôle de présence de l'API : une photo imprimée ou un écran ne peut pas suivre. Demande le selfie et un adaptateur de caméra avec `takeSnapshot` |
 | `faceModel` | `'builtin'` \| string \| `false` | `'builtin'` | Le détecteur de visage du selfie : la caméra demande un seul visage, assez proche et centré dans l'ovale. `'builtin'` utilise la cascade livrée dans le paquet (environ 330 Ko de JavaScript, aucun téléchargement) ; une URL en charge une autre (abandon après 10 s, nouvel essai au selfie suivant) ; `false` ne garde que les contrôles de netteté et de lumière. Une cascade qui ne se charge pas retire simplement les contrôles du visage |
 | `country` | string | Niger | Le pays du document choisi au départ, alpha-3 (`'SEN'`) ou alpha-2 |
@@ -396,8 +396,10 @@ if (out.ok) out.result?.verdict; else out.error.code;
 trois essais en tout) et ne réessaie jamais sur une 4xx. Il n'a pas de durée
 limite fixe, car une connexion lente peut mettre plusieurs minutes et arriver
 quand même : un essai est abandonné quand il n'envoie plus rien pendant 30 s
-(`timeoutMs`), quand la réponse n'est pas venue 60 s après le dernier octet
-(`responseTimeoutMs`), ou après 5 minutes en tout (`maxUploadMs`). Si un
+(`timeoutMs`), ou après 5 minutes en tout (`maxUploadMs`). Une fois la
+progression à 100 %, seules les 5 minutes comptent, car les octets peuvent
+encore attendre dans les tampons du téléphone ; `responseTimeoutMs` fixe une
+attente plus courte de la réponse si vous en voulez une. Si un
 nouvel essai trouve la session déjà terminée, l'essai d'avant est passé et
 seule sa réponse s'est perdue : `verify` renvoie `{ ok: true, result: null }`.
 `prepareUpload(image, { stage, guide })` recadre, redimensionne et compresse

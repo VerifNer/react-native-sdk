@@ -319,7 +319,7 @@ sessions made, with its error code.
 | `fontFamily` | string | system font | A font registered in your app |
 | `branding` | object | the application's | Colour, logo, button shape, theme, texts. Normally set in the console (Personnalisation) and sent with the session; this prop replaces it. Entreprise plan |
 | `autoCapture` | boolean | `false` | Document photos take themselves once sharp and steady. By default the person taps a shutter that lights up when the view is right |
-| `precheck` | boolean | `true` | On "Vérifiez la photo", VerifNer's vision model says what to fix (wrong side, cut off, glare…). Advice only, never blocking |
+| `precheck` | boolean | `true` | On "Vérifiez la photo", VerifNer's vision model says what to fix (wrong side, cut off, glare…). Advice only, never blocking. It gets a lighter copy of the photo (at most 1024 px, quality 0.6), and once a check has gone unanswered for 7 s the next ones are skipped, so a slow connection keeps its bandwidth for the upload |
 | `liveness` | boolean | `true` | After the selfie, the person turns their head left and right in a random order (about 6 s) while the camera takes small frames, sent with the selfie for the API's liveness check: a printed photo or a screen cannot follow. Needs the selfie and a camera adapter with `takeSnapshot` |
 | `faceModel` | `'builtin'` \| string \| `false` | `'builtin'` | The selfie's face detector: the camera asks for one face, near enough, centred in the oval. `'builtin'` uses the cascade that ships in the package (about 330 KB of JavaScript, no download); a URL loads another one (given up after 10 s, tried again on the next selfie); `false` keeps only the sharpness and light checks. A cascade that cannot load just drops the face checks |
 | `country` | string | Niger | The issuing country picked at first, alpha-3 (`'SEN'`) or alpha-2 |
@@ -380,9 +380,10 @@ if (out.ok) out.result?.verdict; else out.error.code;
 `verify` retries 5xx answers and dropped connections (1 s, 2 s; three tries
 in all) and never retries a 4xx. It has no fixed time limit, since a slow
 connection can take minutes and still get there: a try is given up when it
-sends nothing for 30 s (`timeoutMs`), when the answer has not come 60 s after
-the last byte (`responseTimeoutMs`), or after 5 minutes in all
-(`maxUploadMs`). If a retry finds the session already completed, the try
+sends nothing for 30 s (`timeoutMs`) or after 5 minutes in all
+(`maxUploadMs`). Once the progress reaches 100 % only the 5 minutes count,
+since the bytes may still be waiting in the phone's buffers;
+`responseTimeoutMs` sets a shorter wait for the answer if you want one. If a retry finds the session already completed, the try
 before it went through and only its answer was lost: `verify` returns
 `{ ok: true, result: null }`. `prepareUpload(image, { stage, guide })`
 crops, resizes and compresses a photo the same way the flow does.

@@ -36,7 +36,7 @@ import type {
   VerificationResult,
 } from '../api/types';
 import type { CameraAdapter } from '../camera/types';
-import { prepareUpload } from '../camera/process';
+import { precheckCopy, prepareUpload } from '../camera/process';
 import {
   afterChip,
   firstScreen,
@@ -430,6 +430,31 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
     [pickImage, fail, discard, scratch]
   );
 
+  // ── The photo check ───────────────────────────────────────────────────
+  // Advice only. It gets a lighter copy (the API gives the model 1024 px anyway),
+  // and once one check has timed out the link is known to be slow: the next
+  // ones are skipped rather than slow down the upload that matters.
+  const slowLink = useRef(false);
+  const checkPhoto = useCallback(
+    async (
+      image: ImageFile,
+      side: 'front' | 'back'
+    ): Promise<PrecheckIssue | 'ok' | null> => {
+      if (slowLink.current) return null;
+      const copy = await precheckCopy(image);
+      try {
+        return await client.precheck(copy ?? image, doc, side, {
+          onTimeout: () => {
+            slowLink.current = true;
+          },
+        });
+      } finally {
+        if (copy) discard(copy.uri);
+      }
+    },
+    [client, doc, discard]
+  );
+
   // ── Sending ───────────────────────────────────────────────────────────
   const [progress, setProgress] = useState(0);
   const [retrying, setRetrying] = useState<'busy' | 'network' | null>(null);
@@ -595,7 +620,7 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
         share={share(overlay.kind === 'selfie' ? 'selfie' : overlay.kind)}
         precheck={
           precheck && overlay.kind !== 'selfie'
-            ? (side) => client.precheck(overlay.image, doc, side)
+            ? (side) => checkPhoto(overlay.image, side)
             : null
         }
         onRetake={() => {
