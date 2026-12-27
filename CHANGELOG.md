@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Fixed: the text on the accent colour (buttons, progress) was white on
+  any colour of luminance up to 0.55, so orange, green or sky blue accents
+  got white text at about 2:1. It is now white or near-black, whichever
+  contrasts more: dark accents keep white, VerifNer's blue included.
+  `onAccent` still sets it by hand.
 - `nfc` takes a policy: `'optional'` (what `true` means) or `'required'`.
   With `optional` the person may go on without the chip; with `required`
   there is no way round it, and a phone without a reader stops at « Ce

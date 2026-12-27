@@ -81,6 +81,21 @@ export function luminance(hex: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
+const INK = '#0b0c0e';
+
+/**
+ * The text colour for a #RRGGBB background: white or near-black, whichever
+ * contrasts more (WCAG ratio). A fixed luminance cut-off of 0.55 put white
+ * on orange, green or sky blue at about 2:1; this keeps white only where it
+ * reads, from about 4.6:1 (luminance below about 0.19).
+ */
+export function textOn(hex: string): string {
+  const l = luminance(hex);
+  const white = 1.05 / (l + 0.05);
+  const ink = (l + 0.05) / (luminance(INK) + 0.05);
+  return white >= ink ? '#ffffff' : INK;
+}
+
 export const isHex = (c: unknown): c is string =>
   typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
 
@@ -155,7 +170,7 @@ export function palette(
   if (isHex(brand?.color)) {
     acc = brand.color;
     accTint = brand.color + (dark ? '33' : '1f');
-    onAcc = luminance(brand.color) > 0.55 ? '#0b0c0e' : '#ffffff';
+    onAcc = textOn(brand.color);
   }
   const out: Palette = {
     dark,
@@ -180,8 +195,7 @@ export function palette(
     }
     if (isHex(mine.accent)) {
       out.accTint = mine.accent + (dark ? '33' : '1f');
-      if (!isHex(mine.onAccent))
-        out.onAcc = luminance(mine.accent) > 0.55 ? '#0b0c0e' : '#ffffff';
+      if (!isHex(mine.onAccent)) out.onAcc = textOn(mine.accent);
       if (brand?.title_color) out.titleColor = mine.accent;
     }
     if (isHex(mine.text) && !brand?.title_color) out.titleColor = mine.text;
