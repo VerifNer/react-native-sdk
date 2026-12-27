@@ -7,6 +7,8 @@ the API, and the **Breaking** section says how.
 
 ## [Unreleased]
 
+## [0.1.0-alpha.2] - 2026-12-27
+
 ### Breaking
 
 - The package exports only its supported API: the flow and its types, the
@@ -185,6 +187,7 @@ First alpha: the `@verifner/web` 0.5 flow for React Native.
 - `createClient` for headless use; `CameraAdapter` interface with a
   `react-native-vision-camera` 4 adapter.
 
-[Unreleased]: https://github.com/VerifNer/react-native-sdk/compare/v0.1.0-alpha.1...HEAD
+[Unreleased]: https://github.com/VerifNer/react-native-sdk/compare/v0.1.0-alpha.2...HEAD
+[0.1.0-alpha.2]: https://github.com/VerifNer/react-native-sdk/compare/v0.1.0-alpha.1...v0.1.0-alpha.2
 [0.1.0-alpha.1]: https://github.com/VerifNer/react-native-sdk/compare/v0.1.0-alpha.0...v0.1.0-alpha.1
 [0.1.0-alpha.0]: https://github.com/VerifNer/react-native-sdk/releases/tag/v0.1.0-alpha.0
