@@ -10,6 +10,9 @@
   itself once it is on (before, the step was silently left out). The step
   says where the phone reads and where the chip is, and after three failed
   readings offers going on without the chip first. `NfcPolicy` is exported.
+- The chip step shows where to hold the phone: an illustration of the back
+  of the phone on the document, its reader in the middle (Android) or at the
+  top (iPhone), on a card or a closed passport. Theme colours only.
 - Fixed: with the vision-camera adapter, a document shot with the phone held
   flat or tilted could come out turned and cut, losing the MRZ on the back.
   Photos now follow the screen (`outputOrientation="preview"`), so the crop

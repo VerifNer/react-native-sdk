@@ -18,8 +18,17 @@ import {
   type ChipData,
   type ChipReadProgress,
 } from '../nfc/reader';
-import { I } from './icons';
-import { Button, Disc, Page, s, Spinner, Txt, useFlow } from './kit';
+import { chipIllustration, I } from './icons';
+import {
+  Button,
+  Disc,
+  Illustration,
+  Page,
+  s,
+  Spinner,
+  Txt,
+  useFlow,
+} from './kit';
 
 /** How far a reading is, 0 to 1: the portrait (DG2) is nearly all of it. */
 export function chipProgress(p: ChipReadProgress | null): number {
@@ -363,7 +372,12 @@ export function ChipStep({
         )
       }
     >
-      <Disc xml={I.scan} tone={note && !reading ? 'bad' : 'ok'} />
+      <Illustration
+        xml={chipIllustration(
+          Platform.OS === 'ios' ? 'ios' : 'android',
+          doc === 'passport' ? 'passport' : 'card'
+        )}
+      />
       <Txt style={[s.small, centred, { marginTop: 14 }]}>
         {T(Platform.OS === 'ios' ? 'chipWhereIos' : 'chipWhereAndroid')}{' '}
         {T(doc === 'passport' ? 'chipWherePassport' : 'chipWhereCard')}

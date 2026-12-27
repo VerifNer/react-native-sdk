@@ -152,3 +152,118 @@ export const FLIP_ILLUSTRATION = `<svg viewBox="0 0 240 150" aria-hidden="true">
   <g transform="rotate(6 158 82)"><rect x="122" y="92" width="72" height="4" rx="2" fill="var(--vn-illo-3)" opacity=".7"/><rect x="122" y="100" width="72" height="4" rx="2" fill="var(--vn-illo-3)" opacity=".7"/></g>
   <path d="M100 22c22-10 46-6 60 12" fill="none" stroke="var(--vn-acc)" stroke-width="3" stroke-linecap="round"/>
   <path d="m152 20 9 14-16 2" fill="none" stroke="var(--vn-acc)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+/**
+ * The chip step: the back of the phone laid on the document, with the spot
+ * where its reader is. Android phones read in the middle of the back, an
+ * iPhone at its top edge; a card's chip is under its centre, a passport's in
+ * its cover (drawn closed, with the ICAO chip symbol). The phone's outline is
+ * `currentColor` (the text colour), its reader the accent.
+ */
+export function chipIllustration(
+  platform: 'android' | 'ios',
+  doc: 'card' | 'passport'
+): string {
+  const rect = (
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    rx: number,
+    fill: string,
+    extra = ''
+  ) =>
+    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${fill}" ${extra}/>`;
+  const circle = (cx: number, cy: number, r: number, extra: string) =>
+    `<circle cx="${cx}" cy="${cy}" r="${r}" ${extra}/>`;
+
+  let document: string;
+  if (doc === 'card') {
+    const x = 60;
+    const y = 37;
+    document =
+      rect(
+        x,
+        y,
+        120,
+        76,
+        8,
+        'var(--vn-illo-1)',
+        'stroke="var(--vn-illo-2)" stroke-width="1.5"'
+      ) +
+      rect(x + 10, y + 12, 26, 32, 3, 'var(--vn-illo-2)') +
+      circle(x + 23, y + 24, 6, 'fill="var(--vn-illo-3)"') +
+      `<path d="M${x + 14} ${y + 41}c2-7 16-7 18 0" fill="var(--vn-illo-3)"/>` +
+      [0, 1, 2, 3]
+        .map((i) =>
+          rect(
+            x + 44,
+            y + 14 + i * 9,
+            i % 2 ? 40 : 56,
+            4,
+            2,
+            'var(--vn-illo-2)'
+          )
+        )
+        .join('') +
+      rect(x + 94, y + 10, 16, 11, 2, 'var(--vn-illo-3)');
+  } else {
+    const x = 78;
+    const y = 17;
+    const cx = x + 42;
+    const ink = 'fill="none" stroke="var(--vn-illo-1)" stroke-width="1.6"';
+    document =
+      rect(x, y, 84, 116, 6, 'var(--vn-illo-3)') +
+      rect(x + 78, y + 2, 4, 112, 2, 'var(--vn-illo-2)') +
+      rect(cx - 22, y + 16, 44, 4, 2, 'var(--vn-illo-1)') +
+      circle(cx, y + 40, 15, ink) +
+      // The ICAO chip symbol, as on the cover of an e-passport.
+      rect(
+        cx - 11,
+        y + 82,
+        22,
+        15,
+        3,
+        'none',
+        'stroke="var(--vn-illo-1)" stroke-width="1.6"'
+      ) +
+      circle(cx, y + 89.5, 3.6, ink);
+  }
+
+  // The back of the phone, half see-through so the document shows under it.
+  const android = platform === 'android';
+  const py = android ? 13 : 56;
+  const phone =
+    rect(
+      87,
+      py,
+      66,
+      124,
+      12,
+      'var(--vn-illo-1)',
+      'fill-opacity=".86" stroke="currentColor" stroke-width="2"'
+    ) +
+    rect(95, py + 8, 20, 26, 7, 'var(--vn-illo-2)') +
+    circle(105, py + 16, 4, 'fill="var(--vn-illo-3)"') +
+    circle(105, py + 27, 4, 'fill="var(--vn-illo-3)"');
+
+  const [rx, ry] = android ? [120, 80] : [120, 68];
+  const reader =
+    circle(rx, ry, 5, 'fill="var(--vn-acc)"') +
+    circle(
+      rx,
+      ry,
+      12,
+      'fill="none" stroke="var(--vn-acc)" stroke-width="2" opacity=".55"'
+    ) +
+    (android
+      ? circle(
+          rx,
+          ry,
+          20,
+          'fill="none" stroke="var(--vn-acc)" stroke-width="2" opacity=".28"'
+        )
+      : '');
+
+  return `<svg viewBox="0 0 240 150" aria-hidden="true">${document}${phone}${reader}</svg>`;
+}
