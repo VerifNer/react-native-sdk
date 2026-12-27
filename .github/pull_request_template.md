@@ -19,5 +19,5 @@
       links.
 - [ ] No real identity document, face, or data read from one appears in the
       code, fixtures, screenshots or logs.
-- [ ] Any externally reported behavior is described anonymously and its
-      identifying context remains only in the private tracker.
+- [ ] Any externally reported behavior is described anonymously, with
+      nothing that identifies who reported it.

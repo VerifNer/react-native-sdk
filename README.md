@@ -1,8 +1,13 @@
 # @verifner/react-native
 
+[![npm](https://img.shields.io/npm/v/@verifner/react-native)](https://www.npmjs.com/package/@verifner/react-native)
+[![CI](https://github.com/VerifNer/react-native-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/VerifNer/react-native-sdk/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)
+
 **English** · [Français](./README.fr.md)
 
-> **Alpha** (`0.1.0-alpha.0`). The API may change before 0.1.0; see
+> **Alpha.** The API may change before 0.1.0: read the
+> [changelog](./CHANGELOG.md) before upgrading, and see
 > [What the alpha does not do yet](#what-the-alpha-does-not-do-yet).
 
 Guided identity capture for the VerifNer verification API in a React Native
@@ -14,7 +19,7 @@ same session flow, same screens, same French and English copy.
 ## Contents
 
 - [How it works](#how-it-works)
-- [Before you start](#before-you-start)
+- [Before you start](#before-you-start) and [requirements](#requirements)
 - **Integration, step by step**
   1. [Your server: open a session](#step-1-your-server-opens-a-session)
   2. [Your app: install the SDK](#step-2-install-the-sdk)
@@ -24,9 +29,12 @@ same session flow, same screens, same French and English copy.
   6. [Test on a real phone](#step-6-test-on-a-real-phone)
   7. [Go live](#step-7-go-live)
 - [Troubleshooting](#troubleshooting)
-- Reference: [props](#props), [colours and fonts](#your-colours-and-fonts), [errors](#errors-shown-in-the-app),
-  [headless use](#headless-use), [another camera library](#another-camera-library),
-  [NFC chip reading](#nfc-chip-reading-optional)
+- Reference: [props](#props), [colours and fonts](#your-colours-and-fonts), [gallery](#gallery),
+  [errors](#errors-shown-in-the-app), [headless use](#headless-use),
+  [another camera library](#another-camera-library), [NFC chip reading](#nfc-chip-reading-optional)
+- [Data and privacy](#data-and-privacy)
+- [What the SDK does for you](#what-the-sdk-does-for-you) ·
+  [What the alpha does not do yet](#what-the-alpha-does-not-do-yet)
 
 ## How it works
 
@@ -65,6 +73,17 @@ sequenceDiagram
 | A server you control | Any language. It holds the secret key and talks to the VerifNer API |
 | A React Native app, 0.74 or newer | Bare React Native, or Expo with a **development build**. Expo Go cannot load the camera library |
 | A real phone for testing | Simulators have no usable camera for documents |
+
+### Requirements
+
+| | Supported | Tested |
+|---|---|---|
+| React Native | 0.74 or newer | 0.81, new architecture (Expo SDK 54) |
+| React | 18.2 or newer | 19.1 |
+| Android | 7.0 (API 24) or newer | Pixel phones |
+| iOS | React Native's minimum; 15.1 or newer with the NFC reader | Builds; not yet run on an iPhone |
+| Expo | Development builds. Expo Go cannot load the camera library | SDK 54 |
+| `react-native-vision-camera` | 4.6 or newer within 4.x. 5 is a different API | 4.7 |
 
 ## Step 1: your server opens a session
 
@@ -117,7 +136,29 @@ cd ios && pod install
 | `@react-native-community/image-editor` ≥ 4.2 | Crops the photo to the guide and compresses it to about 300 KB |
 | `react-native-safe-area-context` | Keeps the flow clear of the status and navigation bars. Most apps already have it |
 
-Expo: add the packages, then `npx expo prebuild` and run a development build.
+**Expo.** Install with `npx expo install` so the versions match your SDK, and
+let vision-camera's config plugin write the permission (instead of step 3):
+
+```sh
+npx expo install @verifner/react-native react-native-vision-camera \
+  react-native-svg @react-native-community/image-editor react-native-safe-area-context
+```
+
+```json
+{
+  "expo": {
+    "plugins": [
+      ["react-native-vision-camera", {
+        "cameraPermissionText": "La caméra photographie votre pièce d'identité et votre visage.",
+        "enableMicrophonePermission": false
+      }]
+    ]
+  }
+}
+```
+
+Then `npx expo prebuild` and run a development build (`npx expo run:android`,
+`npx expo run:ios`).
 
 ## Step 3: allow the camera
 
@@ -140,7 +181,8 @@ opens. Rebuild the app after these changes.
 ## Step 4: show the flow
 
 One screen: ask your server for a session, then render `<VerifNerFlow>` with
-it. This is a complete screen you can copy.
+it. Copy it and replace `api` with your own HTTP client and `navigation` with
+your router.
 
 ```tsx
 import { useEffect, useState } from 'react';
@@ -150,8 +192,9 @@ import { VerifNerFlow } from '@verifner/react-native';
 import { visionCamera } from '@verifner/react-native/vision-camera';
 
 type Session = { sessionId: string; clientToken: string };
+type Props = { navigation: { replace(screen: string): void; goBack(): void } };
 
-export function KycScreen({ navigation }) {
+export function KycScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
   const [session, setSession] = useState<Session | null>(null);
   const [failed, setFailed] = useState(false);
@@ -302,6 +345,7 @@ indisponible ».
 | « Pas de connexion » although the phone is online | The app cannot reach `apiUrl` (a local address, plain `http://` blocked by the OS) | Use `https://api.verifner.com`. For a local API on Android, `adb reverse` and allow cleartext in debug only |
 | The verdict never reaches your server | No webhook endpoint for that mode, or it answers an error | Console → Webhooks: check the endpoint and its delivery log. Test and live endpoints are separate |
 | « Service momentanément indisponible » | Live key and empty wallet (`insufficient_balance`) | Top up in the console (Portefeuille) |
+| Jest fails in your app on `import` inside `@verifner/react-native` | The package ships ES modules | Add it to `transformIgnorePatterns`, e.g. `node_modules/(?!(react-native\|@react-native\|@verifner)/)` |
 
 Still stuck: the console's Journaux page lists every call your key and
 sessions made, with its error code.
@@ -401,10 +445,17 @@ import { launchImageLibrary } from 'react-native-image-picker';
 | `network` | No connection after three tries | A button to send again (the same photos) |
 | `camera_denied`, `camera_unavailable` | No permission or no camera | Retry, and a button to the phone's settings |
 | `capture_failed`, `file_unreadable` | The photo could not be taken or the picked file read | Retry |
+| `service_busy` | VerifNer is overloaded (503); the SDK already waited about 30 s | A button to send again (the same photos) |
+| `business_verification_required` | The organisation's own verification is not finished (live mode) | Try later |
+| `unauthorized` | The client token does not match the session | Start again: open a new session |
+| `http_<status>` | Any other API error without a code of its own | A button to send again |
+
+`code` is typed as `VerifNerErrorCode`; new codes may be added, so keep a
+default branch when you switch on it.
 
 ## Headless use
 
-The API client works without the UI:
+The API client works without the UI, for apps that build their own screens:
 
 ```ts
 import { createClient } from '@verifner/react-native';
@@ -412,9 +463,22 @@ import { createClient } from '@verifner/react-native';
 const vn = createClient({ apiUrl, sessionId, clientToken });
 const session = await vn.session();                        // mode, status, branding, training
 const issue = await vn.precheck(frontUri, 'cni', 'front'); // 'ok', an issue, or null
-const out = await vn.verify({ front, back, selfie }, { onProgress: (f) => {} });
+const key = await vn.mrzKey(backUri);                     // the chip key read from the MRZ, or null
+const out = await vn.verify(
+  { front, back, selfie },                                 // local file URIs or { uri, width, height }
+  {
+    onProgress: (f) => {},                                 // 0 to 1
+    onRetry: (attempt, reason) => {},                      // reason: 'network' | 'busy'
+    signal: controller.signal,                             // stop the upload and its retries
+  },
+);
 if (out.ok) out.result?.verdict; else out.error.code;
 ```
+
+`precheck` answers null when it gives up after 7 s; pass
+`{ onTimeout }` to know the link is slow. While VerifNer answers 503,
+`verify` waits and tries again (`busyAttempts`, default 6, `busyWaitMs`,
+default 5 s): about 30 s in all.
 
 `verify` retries 5xx answers and dropped connections (1 s, 2 s; three tries
 in all) and never retries a 4xx. It has no fixed time limit, since a slow
@@ -485,6 +549,29 @@ is compiled only when the app asks for it. Turning it on (one line per
 platform, plus the iOS NFC capability), headless use and status are in
 [docs/nfc.md](docs/nfc.md).
 
+## Data and privacy
+
+What leaves the phone, and only to `apiUrl`, with the session's client token:
+
+- the document photos (front, and back for a card), cropped and compressed;
+- the selfie and, with `liveness`, up to twelve small frames (320 px) of
+  the head turning;
+- with `nfc`, the files read from the chip (EF.SOD, DG1, DG2), as they are;
+- with `precheck`, a smaller copy of each document photo, which VerifNer
+  checks and does not store.
+
+What stays on the phone: the photos the flow writes to the app's cache until
+it is done with them. With `removeFile` it deletes each one at once; without
+it they stay until the OS clears the cache.
+
+The SDK sends no analytics, no crash reports and no device identifiers, and
+calls no other server. The flags of the country picker come from
+cdn.verifner.com unless `flags` says otherwise, and `faceModel` downloads
+nothing unless you give it a URL. The consent line links to your privacy
+notice when the console's branding sets one.
+What VerifNer keeps, and for how long, is in the
+[data retention reference](https://docs.verifner.com/reference/data-retention).
+
 ## What the SDK does for you
 
 - **Live quality gate**, a few times a second: the region under the guide is
@@ -503,19 +590,15 @@ platform, plus the iOS NFC capability), headless use and status are in
 
 ## What the alpha does not do yet
 
-Compared with `@verifner/web` 0.5:
+Compared with `@verifner/web` 0.6:
 
-- **No face detection on the selfie** (the web's pico.js « Rapprochez-vous »,
-  « Une seule personne » hints). The selfie is checked for light and
-  sharpness only; the API still compares faces.
 - **No Satoshi by default**: the system font, or `fontFamily`.
 - **No console preview mode** (`preview`).
 - **Live quality uses preview snapshots** (`takeSnapshot`), which costs
   more battery than frame processors and writes temporary files the OS
   clears. A frame-processor path is planned.
-- **Not yet validated on a range of devices**: the crop of documents to the
-  guide depends on each camera's reported orientation; please report a
-  device where the cropped photo is off.
+- **Not yet validated on a range of devices**, and not yet run on an
+  iPhone: please report a device where the cropped photo is off.
 - Only `react-native-vision-camera` 4 ships an adapter (5 is a different
   API); Expo Camera can be wrapped with the adapter interface above.
 
@@ -535,8 +618,8 @@ npm test            # Jest: quality gates, crop geometry, flow, client, pixels, 
 npm run build       # lib/module + lib/typescript (react-native-builder-bob)
 ```
 
-Pre-releases are published under the `next` dist-tag:
-`npm install @verifner/react-native@next`.
+Until 0.1.0, `npm install @verifner/react-native` installs the newest alpha
+(the `next` tag says the same).
 
 ## Licence
 

@@ -13,11 +13,9 @@ Status:
 - **Android: works on a physical phone.** From a React Native 0.81 app with
   the reader turned on, a passport (opened with BAC) and an ID card with a
   chip (opened with PACE) were each read in full: EF.SOD, EF.DG1 and EF.DG2.
-  The guided flow with the chip step (`<VerifNerFlow nfc>`) ran end to end
-  with an ID card: photos, key read by the API, chip, selfie, verdict. On
-  2026-12-27, from the Expo example on a Pixel 7 Pro, the three policies
-  below were run with an ID card: `optional` with NFC on, NFC turned off then
-  on from the step's screen, and `required` (no way to skip).
+  The guided flow with the chip step (`<VerifNerFlow nfc>`) runs end to end:
+  photos, key read by the API, chip, selfie, verdict, under each policy
+  below, including NFC turned off then on from the step's screen.
 - **iOS: builds, not yet run on an iPhone.**
 
 ## Turning it on
@@ -177,7 +175,6 @@ OpenSSL-Universal Apache-2.0.
 ## Not done
 
 - An Expo config plugin for the setup above.
-- An illustration of where to hold the phone (the step says it in words).
 - `required` on a phone without NFC could offer to go on on another phone
   (a QR code to the hosted page); today it stops.
 - Active / Chip Authentication (a cloned chip is not detected).
