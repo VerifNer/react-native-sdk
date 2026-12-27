@@ -52,7 +52,9 @@ export {
 } from './core/guides';
 export { t, type Lang } from './i18n';
 export {
+  BUILTIN_FACE_MODEL,
   DEFAULT_FACE_MODEL_URL,
+  FACE_MODEL_URL,
   faceProblem,
   loadFaceFinder,
   type FaceFinder,

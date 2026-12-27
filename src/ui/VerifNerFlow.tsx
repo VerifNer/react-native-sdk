@@ -56,7 +56,7 @@ import {
   hasPaperCard,
   type CardKind,
 } from '../core/countries';
-import { DEFAULT_FACE_MODEL_URL } from '../core/face';
+import { BUILTIN_FACE_MODEL } from '../core/face';
 import type { LivenessBurst } from '../core/liveness';
 import { failureFor, precheckMessage, type Failure } from '../core/outcome';
 import { discarder, Scratch, type RemoveFile } from '../files';
@@ -119,10 +119,11 @@ export interface VerifNerFlowProps {
    */
   liveness?: boolean;
   /**
-   * Where the selfie's face detector loads its cascade (about 240 KB, once):
-   * the camera then asks for one face, near enough and centred in the oval.
-   * Default cdn.verifner.com; `false` keeps only the sharpness and light
-   * checks. A cascade that cannot load just drops the face checks.
+   * The selfie's face detector: the camera asks for one face, near enough and
+   * centred in the oval. Default `'builtin'`, the cascade in the package (no
+   * download); a URL loads another one (given up after 10 s, tried again on
+   * the next selfie); `false` keeps only the sharpness and light checks. A
+   * cascade that cannot load just drops the face checks.
    */
   faceModel?: string | false;
   /**
@@ -199,7 +200,7 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
     autoCapture = false,
     precheck = true,
     liveness = true,
-    faceModel = DEFAULT_FACE_MODEL_URL,
+    faceModel = BUILTIN_FACE_MODEL,
     flags = DEFAULT_FLAGS_URL,
     nfc = false,
     pickImage,

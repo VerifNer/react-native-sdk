@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- The selfie's face detector ships in the package: on a slow connection the
+  240 KB cascade took minutes to download (React Native's `fetch` resolves
+  only once the whole body is in), so the face checks never came on.
+  `faceModel` now defaults to `'builtin'`, pico's `facefinder` cascade (MIT)
+  carried as base64 in `core/facefinder-data.ts`, written by
+  `scripts/facefinder.mjs` from a pinned commit and checked by its sha256:
+  the same file as cdn.verifner.com's. This adds about 330 KB of JavaScript
+  to the bundle. A URL still loads another cascade, now given up after 10 s
+  (`FACE_MODEL_TIMEOUT_MS`); a failed load is no longer kept, so the next
+  selfie tries again. `DEFAULT_FACE_MODEL_URL` is deprecated in favour of
+  `BUILTIN_FACE_MODEL` and `FACE_MODEL_URL`.
+
 ## 0.1.0-alpha.1
 
 - The issuing country, as in `@verifner/web`: the document screen shows the
