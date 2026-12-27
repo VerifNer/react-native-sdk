@@ -43,19 +43,10 @@ mêmes écrans, mêmes textes en français et en anglais.
 
 Trois acteurs, et une règle : **la clé secrète reste sur votre serveur**.
 
-```mermaid
-sequenceDiagram
-  participant A as Votre application (ce SDK)
-  participant S as Votre serveur
-  participant V as API VerifNer
-  A->>S: « Je veux vérifier ce client »
-  S->>V: POST /v1/sessions (clé secrète)
-  V-->>S: id + client_token (15 minutes, un seul usage)
-  S-->>A: id + client_token
-  A->>V: photos et selfie (client_token)
-  V-->>A: « reçu » (affiché à la personne)
-  V->>S: webhook verification.completed (le verdict)
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/how-it-works.fr-dark.svg">
+  <img src="docs/assets/how-it-works.fr.svg" width="640" alt="Votre application demande une session à votre serveur ; votre serveur l'ouvre avec sa clé secrète et donne à l'application un identifiant de session et un jeton client ; l'application envoie les photos, le selfie et la puce à VerifNer avec ce jeton ; VerifNer envoie le verdict à votre serveur par webhook.">
+</picture>
 
 1. Votre **serveur** ouvre une session avec votre clé secrète et reçoit un
    `id` de session et un `client_token`.
