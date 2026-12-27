@@ -582,7 +582,10 @@ de la session :
 Ce qui reste sur le téléphone : les photos que le parcours écrit dans le
 cache de l'application, le temps qu'il en a besoin. Avec `removeFile`, il
 supprime chacune aussitôt ; sans, elles restent jusqu'à ce que le système
-vide le cache.
+vide le cache. Sous Android 7 à 10, les copies recadrées peuvent se trouver
+dans le cache externe de l'application, que les applications ayant la
+permission de stockage peuvent lire sur ces versions :
+l'[évaluation de sécurité](docs/security/masvs.md) l'explique.
 
 Le SDK n'envoie aucune statistique, aucun rapport de plantage, aucun
 identifiant de l'appareil, et n'appelle aucun autre serveur. Les drapeaux du

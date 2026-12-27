@@ -7,6 +7,8 @@ the API, and the **Breaking** section says how.
 
 ## [Unreleased]
 
+## [0.1.0-alpha.3] - 2026-12-27
+
 ### Security
 
 - A release build talks to the API over HTTPS only. Given an `http://`
@@ -18,6 +20,19 @@ the API, and the **Breaking** section says how.
   an `https://` link.
 - `docs/security/masvs.md`: an OWASP MASVS (MAS-L1) self-assessment of the
   SDK, control by control, with what the integrating app must do.
+
+### Documentation
+
+- The README's "How it works" diagram is a drawn image, in light and dark
+  versions, with French labels in the French README. npm did not render the
+  Mermaid diagram it replaces.
+
+### Known issues
+
+- On Android 7 to 10, the image editor may write the cropped photos to the
+  app's external cache, which apps holding the storage permission can read
+  on those versions. The flow still deletes them with `removeFile`. See
+  `docs/security/masvs.md`.
 
 ## [0.1.0-alpha.2] - 2026-12-27
 
@@ -199,7 +214,8 @@ First alpha: the `@verifner/web` 0.5 flow for React Native.
 - `createClient` for headless use; `CameraAdapter` interface with a
   `react-native-vision-camera` 4 adapter.
 
-[Unreleased]: https://github.com/VerifNer/react-native-sdk/compare/v0.1.0-alpha.2...HEAD
+[Unreleased]: https://github.com/VerifNer/react-native-sdk/compare/v0.1.0-alpha.3...HEAD
+[0.1.0-alpha.3]: https://github.com/VerifNer/react-native-sdk/compare/v0.1.0-alpha.2...v0.1.0-alpha.3
 [0.1.0-alpha.2]: https://github.com/VerifNer/react-native-sdk/compare/v0.1.0-alpha.1...v0.1.0-alpha.2
 [0.1.0-alpha.1]: https://github.com/VerifNer/react-native-sdk/compare/v0.1.0-alpha.0...v0.1.0-alpha.1
 [0.1.0-alpha.0]: https://github.com/VerifNer/react-native-sdk/releases/tag/v0.1.0-alpha.0

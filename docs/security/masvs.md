@@ -11,20 +11,20 @@ it does not cover the app that embeds it or the VerifNer API. An app passes
 MASVS as a whole, so each control below says what the SDK does and what
 remains for the integrating app.
 
-Assessed version: the `main` branch after 0.1.0-alpha.2.
+Assessed version: 0.1.0-alpha.3.
 
 ## Summary
 
-| Group      | MAS-L1 status for the SDK                          | Left to the integrating app                                   |
-| ---------- | -------------------------------------------------- | ------------------------------------------------------------- |
-| STORAGE    | Met when the app passes `removeFile`               | Pass `removeFile`; keep its own backups free of identity data |
-| CRYPTO     | Met: the SDK does no cryptography of its own       | Nothing                                                       |
-| AUTH       | Met                                                | Keep the secret key on its server                             |
-| NETWORK    | Met (HTTPS only in release builds)                 | Do not allow cleartext traffic in release builds              |
-| PLATFORM   | Met                                                | Nothing                                                       |
-| CODE       | Met                                                | Keep the SDK and its peer dependencies up to date             |
-| RESILIENCE | Out of the L1 profile, and out of the SDK's design | Nothing for L1                                                |
-| PRIVACY    | Met                                                | Tell the person why they are verified                         |
+| Group      | MAS-L1 status for the SDK                                                                         | Left to the integrating app                                   |
+| ---------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| STORAGE    | Met on iOS and Android 11+ when the app passes `removeFile`; **a gap on Android 7 to 10** (below) | Pass `removeFile`; keep its own backups free of identity data |
+| CRYPTO     | Met: the SDK does no cryptography of its own                                                      | Nothing                                                       |
+| AUTH       | Met                                                                                               | Keep the secret key on its server                             |
+| NETWORK    | Met (HTTPS only in release builds)                                                                | Do not allow cleartext traffic in release builds              |
+| PLATFORM   | Met                                                                                               | Nothing                                                       |
+| CODE       | Met                                                                                               | Keep the SDK and its peer dependencies up to date             |
+| RESILIENCE | Out of the L1 profile, and out of the SDK's design                                                | Nothing for L1                                                |
+| PRIVACY    | Met                                                                                               | Tell the person why they are verified                         |
 
 ## MASVS-STORAGE
 
@@ -36,18 +36,33 @@ or AsyncStorage, and it saves no data between sessions.
 Photos are the only files it handles: the document shots, the selfie, the
 liveness frames and the cropped uploads.
 
-- **Where they live:** the camera library and the image editor write them to
-  the app's private cache (`cacheDir` on Android, the temporary directory on
-  iOS). Other apps cannot read them.
-- **Backups:** neither location is included in Android Auto Backup or in
-  iCloud and device backups.
+- **Where they live:**
+  - **Camera shots:** the camera library writes the shots, snapshots and
+    liveness frames to the app's private cache: `cacheDir` on Android, the
+    temporary directory on iOS.
+  - **Cropped copies, on iOS:** the image editor writes them to the app's
+    private `Caches` directory.
+  - **Cropped copies, on Android:** the image editor
+    (`@react-native-community/image-editor`, up to 5.1.2) picks whichever of
+    the internal and the **external** app cache
+    (`Android/data/<app>/cache`) has more free space. It has no option to
+    choose.
+- **Who can read them:** other apps cannot read the private locations. Since
+  Android 11, other apps cannot read the external app cache either. On
+  **Android 7 to 10**, an app holding the storage permission can read it, so
+  a cropped photo of the document or the face may be readable there until it
+  is deleted. This is the one gap against MAS-L1; see the open items.
+- **Backups:** Android Auto Backup leaves out cache directories, and iOS
+  leaves the temporary and `Caches` directories out of iCloud and device
+  backups.
 - **Deletion:** the flow deletes each file as soon as it is done with it
   (`src/files.ts`): a refused shot at once, the uploads after sending, and
   everything when the flow closes.
 - **What the app must do:** React Native has no file API of its own, so
   deletion uses the app's `removeFile` prop (one line with `expo-file-system`
-  or `react-native-fs`). Without it, the files stay in the cache until the
-  system clears it, and a development build warns about this.
+  or `react-native-fs`). Without it, the files stay until the system clears
+  the cache, and a development build warns about this. On Android, the image
+  editor also empties its own cropped files each time the app starts.
 
 Other data stays in memory only and is dropped when the flow closes:
 
@@ -60,7 +75,9 @@ Other data stays in memory only and is dropped when the flow closes:
 
 - **Logs:** the SDK writes one log line, a development-only warning when
   `removeFile` is missing. It never logs a token, an image, an MRZ or a
-  field read from a document. The native NFC modules log nothing.
+  field read from a document. The SDK's own native code (the NFC module)
+  logs nothing. What the chip libraries it calls log (JMRTD on Android,
+  NFCPassportReader on iOS) has not been checked yet; see the open items.
 - **Clipboard and screenshots:** nothing is copied to the clipboard. The SDK
   does not block screenshots; that is the app's choice (`FLAG_SECURE` on
   Android).
@@ -89,8 +106,9 @@ The SDK implements no cryptography and holds no long-lived key.
 - **The secret key never reaches the app.** The integrator's server opens
   the session with its secret key. The SDK only ever receives a session id
   and a client token. No option of the SDK accepts a secret key.
-- **The client token is narrow:** it is valid for one session, for 15
-  minutes, for one use, and only for that session's upload routes.
+- **The client token is narrow:** it is valid only for its own session's
+  routes, for 15 minutes, and the session closes once a verification is
+  accepted.
 - **The verdict is not decided in the app.** The result the app shows is for
   display only. The integrator decides from the webhook or from
   `GET /v1/sessions/:id` on its server, so a modified app cannot approve
@@ -111,9 +129,9 @@ apply: the SDK has no local sign-in, and AUTH-3 is outside MAS-L1.
   flag images load over HTTPS from cdn.verifner.com unless the `flags` prop
   points elsewhere, and `faceModel` downloads nothing unless the app gives it
   a URL. There are no analytics, no crash reporting and no other endpoints.
-- **The operating system enforces it too:** Android 9 and newer refuses
-  cleartext traffic unless the app allows it, and iOS App Transport Security
-  does the same.
+- **The operating system enforces it too:** for apps that target Android 9
+  (API 28) or newer, Android refuses cleartext traffic unless the app allows
+  it, and iOS App Transport Security does the same.
 
 **NETWORK-2 (certificate pinning) is outside MAS-L1.** The SDK does not pin
 certificates: pinning in a library breaks every app that embeds it whenever
@@ -152,7 +170,7 @@ case.
   watches the npm dependencies and the GitHub Actions, and CI runs on every
   change.
 - **Releases:** packages are published from CI through npm trusted
-  publishing, never from a laptop.
+  publishing, after lint, typecheck and tests.
 
 **CODE-4: untrusted input is validated.** Everything the API returns is
 read defensively:
@@ -196,10 +214,18 @@ any others. It cannot change a verdict.
 
 ## Open items
 
+- **Cropped photos on Android 7 to 10:** the image editor may write them to
+  the external app cache, which apps holding the storage permission can read
+  on those versions. Two ways to close it:
+  - crop in the SDK's own native module, into the private cache (native code
+    to discuss first, per `AGENTS.md`);
+  - an option upstream in the image editor to keep files in the internal
+    cache.
 - **Automatic deletion:** deleting the photos without `removeFile` would
   need a small native module. It is not built yet.
-- **iOS logging:** NFCPassportReader's own log level has not yet been checked
-  on a device.
+- **Chip library logging:** what JMRTD (Android) and NFCPassportReader (iOS)
+  write to the system log during a read has not yet been checked on a
+  device.
 - **iPhone testing:** the iOS build compiles but has not yet been run on an
   iPhone.
 - **Penetration testing:** an independent penetration test belongs to the
