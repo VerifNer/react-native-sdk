@@ -74,21 +74,24 @@ export async function prepareUpload(
  */
 export const PRECHECK_EDGE = 1024;
 
+/** The photo check's copy is re-encoded at the uploads' own floor, which keeps the MRZ legible. */
+export const PRECHECK_QUALITY = 0.6;
+
 /**
- * The copy of a reviewed photo sent to the photo check: the whole image at
- * 1024 px, quality 0.7, so the model sees what it saw before and a slow
- * connection sends a third as much. Null when it cannot be made; the caller
- * deletes it once sent.
+ * The copy of a reviewed photo sent to the photo check: the whole image, at
+ * most 1024 px and at quality 0.6, so the model sees what it saw before and
+ * a slow connection sends much less. Always re-encoded: a document cropped
+ * from the camera is often under 1024 px already, and the upload's first try
+ * is quality 0.85. Null when it cannot be made; the caller deletes it.
  */
 export async function precheckCopy(img: ImageFile): Promise<ImageFile | null> {
-  if (Math.max(img.width, img.height) <= PRECHECK_EDGE) return null;
   try {
     const r = await ImageEditor.cropImage(img.uri, {
       offset: { x: 0, y: 0 },
       size: { width: img.width, height: img.height },
       displaySize: fitWithin(whole(img), PRECHECK_EDGE),
       resizeMode: 'stretch',
-      quality: 0.7,
+      quality: PRECHECK_QUALITY,
       format: 'jpeg',
     });
     return { uri: r.uri, width: r.width, height: r.height };

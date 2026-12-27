@@ -2,10 +2,12 @@
 
 ## Unreleased
 
-- The photo check sends a 1024 px copy of the photo (quality 0.7) instead of
-  the upload itself: the API shrinks what it gets to 1024 px before asking
-  the model, so the advice is the same and a slow connection sends about a
-  third as much. On a link at about 8 KB/s the full photo (about 206 KB)
+- The photo check sends a lighter copy of the photo (at most 1024 px,
+  quality 0.6, the uploads' own floor) instead of the upload itself: the API
+  shrinks what it gets to 1024 px before asking the model, so the advice is
+  the same and a slow connection sends much less. The copy is always
+  re-encoded, since a document cropped from the camera is often under
+  1024 px already. On a link at about 8 KB/s the full photo (about 206 KB)
   took 33 s, long after its answer was given up at 7 s, and overlapped the
   real upload. The copy is deleted once sent.
 - Once a photo check has been given up after 7 s, the flow skips the next

@@ -431,7 +431,7 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
   );
 
   // ── The photo check ───────────────────────────────────────────────────
-  // Advice only. It gets a 1024 px copy (what the API gives the model anyway),
+  // Advice only. It gets a lighter copy (the API gives the model 1024 px anyway),
   // and once one check has timed out the link is known to be slow: the next
   // ones are skipped rather than slow down the upload that matters.
   const slowLink = useRef(false);
