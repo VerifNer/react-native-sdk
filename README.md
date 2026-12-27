@@ -40,19 +40,10 @@ same session flow, same screens, same French and English copy.
 
 Three parties, and one rule: **the secret key stays on your server**.
 
-```mermaid
-sequenceDiagram
-  participant A as Your app (this SDK)
-  participant S as Your server
-  participant V as VerifNer API
-  A->>S: "I want to verify this customer"
-  S->>V: POST /v1/sessions (secret key)
-  V-->>S: id + client_token (15 minutes, one use)
-  S-->>A: id + client_token
-  A->>V: photos and selfie (client_token)
-  V-->>A: "received" (shown to the person)
-  V->>S: webhook verification.completed (the verdict)
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/how-it-works-dark.svg">
+  <img src="docs/assets/how-it-works.svg" width="640" alt="Your app asks your server for a session; your server opens it with its secret key and gives the app a session id and client token; the app sends the photos, selfie and chip to VerifNer with that token; VerifNer sends the verdict to your server by webhook.">
+</picture>
 
 1. Your **server** opens a session with your secret key and gets a session
    `id` and a `client_token`.
