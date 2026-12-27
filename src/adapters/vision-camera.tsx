@@ -91,6 +91,12 @@ const VisionCameraView = forwardRef<CameraHandle, CameraViewProps>(
         // reads as "not rotated" and then refuses to crop, and a true image is
         // what the face comparison wants anyway. The preview stays a mirror.
         isMirrored={false}
+        // Photos follow the screen, never the phone's posture. The default,
+        // 'device', turns the photo the way the phone is held: held flat over
+        // a card on a table (or tilted while turning it over), the phone may
+        // think it is upside down or sideways, and the crop to the guide,
+        // computed on the screen, then cut a rotated photo (the MRZ was lost).
+        outputOrientation="preview"
         // iOS takes snapshots from the video pipeline. Android does not need
         // it, and with it the preview follows the 16:9 video stream while the
         // photo is 4:3: the photo then shows more than the screen did, and the
