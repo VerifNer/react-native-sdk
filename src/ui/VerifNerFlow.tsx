@@ -213,8 +213,8 @@ export interface VerifNerFlowProps {
    */
   onComplete?: (result: VerificationResult | null) => void;
   /**
-   * An error screen was shown: `code` says why (see the README's error
-   * table), `message` is what the person read. The flow stays mounted and
+   * An error screen was shown: `code` says why (see the error table in
+   * docs/reference.md), `message` is what the person read. The flow stays mounted and
    * offers what can be done next.
    */
   onError?: (error: { code: VerifNerErrorCode; message: string }) => void;
