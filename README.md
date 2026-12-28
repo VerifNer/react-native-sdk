@@ -55,7 +55,7 @@ Three parties, and one rule: **the secret key stays on your server**.
 
 ```sh
 npm install @verifner/react-native react-native-vision-camera@^4.6 \
-  react-native-svg @react-native-community/image-editor
+  react-native-svg
 cd ios && pod install
 ```
 
@@ -64,7 +64,7 @@ then add the camera permission (`NSCameraUsageDescription` on iOS,
 
 ```sh
 npx expo install @verifner/react-native react-native-vision-camera \
-  react-native-svg @react-native-community/image-editor
+  react-native-svg
 ```
 
 with `"plugins": ["@verifner/react-native"]` in `app.json`, which writes the
@@ -134,7 +134,7 @@ The photos, the selfie (with its liveness frames) and, with NFC, the chip's
 files go only to `apiUrl`, with the session's client token. The SDK sends no
 analytics, no crash reports and no device identifiers. Pass `removeFile` so
 the flow deletes each photo from the app's cache as soon as it is done with
-it. Details, including a caveat on Android 7 to 10:
+it. Every file stays in the app's private cache. Details:
 [Data and privacy](docs/reference.md#data-and-privacy). What VerifNer keeps,
 and for how long: [data retention](https://docs.verifner.com/reference/data-retention).
 

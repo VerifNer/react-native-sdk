@@ -1,5 +1,6 @@
-// The Android side of @verifner/react-native. The package is JavaScript
-// except for the NFC chip reader, which an app turns on with
+// The Android side of @verifner/react-native: the photo crop
+// (VerifNerImageModule), always built, and the NFC chip reader, which an app
+// turns on with
 //   verifnerNfcEnabled=true
 // in its android/gradle.properties. Off (the default), only a stub is
 // compiled and the app carries no reader, no extra dependency and no

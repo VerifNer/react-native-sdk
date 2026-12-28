@@ -205,8 +205,8 @@ The person's choice is not the decision: with `'optional'`, your server or
 a Flux rule decides what a verification without `chip_authenticity` is
 worth.
 
-The reader is the package's only native code and is **off by default**: it
-is compiled only when the app asks for it. Turning it on (one line per
+The reader is **off by default**: it is compiled only when the app asks for
+it. Turning it on (one line per
 platform, plus the iOS NFC capability), headless use and status are in
 [docs/nfc.md](nfc.md).
 
@@ -223,10 +223,10 @@ What leaves the phone, and only to `apiUrl`, with the session's client token:
 
 What stays on the phone: the photos the flow writes to the app's cache until
 it is done with them. With `removeFile` it deletes each one at once; without
-it they stay until the OS clears the cache. On Android 7 to 10 the cropped
-copies may sit in the app's external cache, which apps holding the storage
-permission can read on those versions; the
-[security assessment](security/masvs.md) explains this.
+it they stay until the OS clears the cache. Every file is in the app's
+private cache, which no other app can read; the SDK's own cropped copies are
+also deleted each time the app starts. The
+[security assessment](security/masvs.md) has the details.
 
 The SDK sends no analytics, no crash reports and no device identifiers, and
 calls no other server. The flags of the country picker come from

@@ -77,7 +77,6 @@
     "jpeg-js": "^0.4.4"
   },
   "peerDependencies": {
-    "@react-native-community/image-editor": ">=4.2.0",
     "expo": ">=50.0.0",
     "react": ">=18.2.0",
     "react-native": ">=0.74.0",
@@ -97,7 +96,6 @@
     "@eslint/compat": "^1.4.1",
     "@eslint/eslintrc": "^3.3.7",
     "@eslint/js": "^9.39.5",
-    "@react-native-community/image-editor": "^4.3.1",
     "@react-native/babel-preset": "^0.81.6",
     "@react-native/eslint-config": "^0.81.6",
     "@types/jest": "^29.5.14",

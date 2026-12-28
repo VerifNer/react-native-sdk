@@ -1,5 +1,5 @@
 /* eslint-disable no-bitwise -- pixel and base64 arithmetic */
-// From a small JPEG (base64, as image-editor returns it) to the grayscale
+// From a small JPEG (base64, as the native crop returns it) to the grayscale
 // bytes `quality.ts` scores. Pure JavaScript, so it runs the same on both
 // platforms and under node:test; meant for ~320 px probes, not full photos.
 import decode from 'jpeg-js/lib/decoder';

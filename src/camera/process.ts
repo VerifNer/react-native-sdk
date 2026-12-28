@@ -1,8 +1,7 @@
-// Image work on the phone, through @react-native-community/image-editor:
+// Image work on the phone, through the package's native crop (crop.ts):
 // crop a document to its guide, scale to 1600 px and re-encode to about
 // 300 KB for 3G (the same budget as @verifner/web), and make the small probes
 // the live quality gate scores.
-import ImageEditor from '@react-native-community/image-editor';
 import { Image } from 'react-native';
 import type { ImageFile } from '../api/types';
 import {
@@ -17,6 +16,7 @@ import { base64ToBytes, jpegToGray } from '../core/pixels';
 import { faceProblem, type FaceFinder, type FaceProblem } from '../core/face';
 import { assess, type FrameQuality } from '../core/quality';
 import type { Discard } from '../files';
+import { cropImage } from './crop';
 
 /** Long edge of an upload: what the API normalises to, so nothing the model uses is lost. */
 export const MAX_EDGE = 1600;
@@ -52,13 +52,11 @@ export async function prepareUpload(
     let out: ImageFile | null = null;
     try {
       for (const quality of QUALITY_STEPS) {
-        const r = await ImageEditor.cropImage(img.uri, {
+        const r = await cropImage(img.uri, {
           offset: { x: region.x, y: region.y },
           size: { width: region.width, height: region.height },
           displaySize,
-          resizeMode: 'stretch',
           quality,
-          format: 'jpeg',
         });
         if (out) discard(out.uri);
         out = { uri: r.uri, width: r.width, height: r.height };
@@ -98,10 +96,9 @@ const displayedSize: SizeOf = (uri) =>
  * from the camera is often under 1024 px already, and the upload's first try
  * is quality 0.85. Null when it cannot be made; the caller deletes it.
  *
- * The size comes from the file as displayed, not from `img`: on Android the
- * upload keeps the camera's EXIF rotation, and the image editor reports its
- * stored size, sideways for a portrait shot; cropping "the whole image" with
- * that size then falls outside it once the editor applies the rotation.
+ * The size comes from the file as displayed, not from `img`: a file whose
+ * EXIF rotation was not applied to its pixels has a stored size sideways for
+ * a portrait shot, and the crop works on the photo as displayed.
  */
 export async function precheckCopy(
   img: ImageFile,
@@ -109,13 +106,11 @@ export async function precheckCopy(
 ): Promise<ImageFile | null> {
   try {
     const shown = await sizeOf(img.uri);
-    const r = await ImageEditor.cropImage(img.uri, {
+    const r = await cropImage(img.uri, {
       offset: { x: 0, y: 0 },
       size: shown,
       displaySize: fitWithin(shown, PRECHECK_EDGE),
-      resizeMode: 'stretch',
       quality: PRECHECK_QUALITY,
-      format: 'jpeg',
     });
     return { uri: r.uri, width: r.width, height: r.height };
   } catch {
@@ -135,13 +130,11 @@ export async function livenessFrame(
   discard: Discard = () => {}
 ): Promise<string | null> {
   try {
-    const r = await ImageEditor.cropImage(frame.uri, {
+    const r = await cropImage(frame.uri, {
       offset: { x: 0, y: 0 },
       size: { width: frame.width, height: frame.height },
       displaySize: fitWithin(whole(frame), LIVENESS_EDGE),
-      resizeMode: 'stretch',
       quality: 0.7,
-      format: 'jpeg',
       includeBase64: true,
     });
     discard(r.uri);
@@ -175,13 +168,11 @@ export async function probeFace(
       8,
       Math.round((width * region.height) / region.width)
     );
-    const r = await ImageEditor.cropImage(frame.uri, {
+    const r = await cropImage(frame.uri, {
       offset: { x: region.x, y: region.y },
       size: { width: region.width, height: region.height },
       displaySize: { width, height },
-      resizeMode: 'stretch',
       quality: 0.9,
-      format: 'jpeg',
       includeBase64: true,
     });
     discard(r.uri);
@@ -214,16 +205,14 @@ export async function probeQuality(
   try {
     const region = cropRegion(stage, frame, guide, 0);
     const scale = Math.min(1, PROBE_WIDTH / region.width);
-    const r = await ImageEditor.cropImage(frame.uri, {
+    const r = await cropImage(frame.uri, {
       offset: { x: region.x, y: region.y },
       size: { width: region.width, height: region.height },
       displaySize: {
         width: Math.max(8, Math.round(region.width * scale)),
         height: Math.max(8, Math.round(region.height * scale)),
       },
-      resizeMode: 'stretch',
       quality: 0.9,
-      format: 'jpeg',
       includeBase64: true,
     });
     discard(r.uri);

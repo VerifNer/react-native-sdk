@@ -1,16 +1,13 @@
 import assert from 'node:assert/strict';
-import ImageEditor from '@react-native-community/image-editor';
+import { cropImage } from '../camera/crop';
 import {
   PRECHECK_EDGE,
   PRECHECK_QUALITY,
   precheckCopy,
 } from '../camera/process';
 
-jest.mock('@react-native-community/image-editor', () => ({
-  __esModule: true,
-  default: { cropImage: jest.fn() },
-}));
-const crop = ImageEditor.cropImage as jest.Mock;
+jest.mock('../camera/crop', () => ({ cropImage: jest.fn() }));
+const crop = cropImage as jest.Mock;
 const shown = (width: number, height: number) => async () => ({
   width,
   height,
@@ -37,8 +34,8 @@ test('the photo check gets the whole photo at 1024 px, a lighter JPEG', async ()
 });
 
 test('the crop uses the size as displayed, not the stored one', async () => {
-  // Android: the upload keeps the camera's EXIF rotation, and the editor
-  // reported its stored size, sideways. Cropping with it failed on a phone.
+  // Android: the upload can keep the camera's EXIF rotation, so its stored
+  // size is sideways. Cropping with it failed on a phone.
   crop.mockResolvedValue({ uri: 'file:///copy.jpg', width: 1024, height: 730 });
   await precheckCopy(
     { uri: 'file:///front.jpg', width: 1095, height: 1536 },
