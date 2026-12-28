@@ -68,7 +68,7 @@ app.post('/kyc/session', async (req, res) => {
 
 ```sh
 npm install @verifner/react-native react-native-vision-camera@^4.6 \
-  react-native-svg @react-native-community/image-editor
+  react-native-svg
 cd ios && pod install
 ```
 
@@ -77,14 +77,13 @@ de caméra)
 
 ```sh
 npx expo install @verifner/react-native react-native-vision-camera \
-  react-native-svg @react-native-community/image-editor
+  react-native-svg
 ```
 
 | Paquet | Rôle |
 |---|---|
 | `react-native-vision-camera` ^4.6 | La caméra. Toute autre bibliothèque de caméra se branche avec un [petit adaptateur](reference.fr.md#une-autre-bibliothèque-de-caméra) |
 | `react-native-svg` ≥ 15 | Icônes et illustrations |
-| `@react-native-community/image-editor` ≥ 4.2 | Recadre la photo sur le cadre et la compresse à environ 300 Ko |
 
 ## Étape 3 : autoriser la caméra
 

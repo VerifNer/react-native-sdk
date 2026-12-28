@@ -16,7 +16,6 @@ const peers = [
   'react-native',
   'react-native-svg',
   'react-native-vision-camera',
-  '@react-native-community/image-editor',
 ];
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 config.resolver.blockList = peers.map(

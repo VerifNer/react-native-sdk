@@ -87,8 +87,7 @@ const VisionCameraView = forwardRef<CameraHandle, CameraViewProps>(
         isActive={active}
         photo
         // A selfie is saved as the camera saw it, not as a mirror: the default
-        // writes a flipped EXIF orientation on Android that the image editor
-        // reads as "not rotated" and then refuses to crop, and a true image is
+        // writes a flipped EXIF orientation on Android, and a true image is
         // what the face comparison wants anyway. The preview stays a mirror.
         isMirrored={false}
         // Photos follow the screen, never the phone's posture. The default,

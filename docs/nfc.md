@@ -4,8 +4,7 @@ Reads the chip of a passport, or of an ID card with a chip, and hands back
 the raw files for the VerifNer API to authenticate. The paper Nigerien CNI
 has no chip. Android and iOS only.
 
-This is the only native code in the package, and it is **off by default**:
-an app that does not turn it on compiles a stub, gets no extra dependency or
+The reader is **off by default**: an app that does not turn it on compiles a stub, gets no extra dependency or
 permission, and `nfcAvailability()` answers `'unavailable'`.
 
 Status:

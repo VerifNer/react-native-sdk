@@ -66,7 +66,7 @@ app.post('/kyc/session', async (req, res) => {
 
 ```sh
 npm install @verifner/react-native react-native-vision-camera@^4.6 \
-  react-native-svg @react-native-community/image-editor
+  react-native-svg
 cd ios && pod install
 ```
 
@@ -74,14 +74,13 @@ cd ios && pod install
 
 ```sh
 npx expo install @verifner/react-native react-native-vision-camera \
-  react-native-svg @react-native-community/image-editor
+  react-native-svg
 ```
 
 | Package | Why |
 |---|---|
 | `react-native-vision-camera` ^4.6 | The camera. Any other camera library fits behind a [small adapter](reference.md#another-camera-library) |
 | `react-native-svg` ≥ 15 | Icons and illustrations |
-| `@react-native-community/image-editor` ≥ 4.2 | Crops the photo to the guide and compresses it to about 300 KB |
 
 ## Step 3: allow the camera
 

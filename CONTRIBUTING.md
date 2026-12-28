@@ -26,8 +26,9 @@ This is a single TypeScript package, managed with npm:
   `camera/` (the camera interface and image processing), `ui/` (the screens),
   `adapters/` (camera libraries, one entry point each).
 - Tests in `src/__tests__/`.
-- The optional NFC chip reader in `android/` and `ios/`, the package's only
-  native code, off unless the app turns it on ([docs/nfc.md](./docs/nfc.md)).
+- The native code, in `android/` and `ios/`: the photo crop (`VerifNerImage`,
+  always built) and the optional NFC chip reader, off unless the app turns it
+  on ([docs/nfc.md](./docs/nfc.md)).
 - An integration example in `example/` (see its README).
 - `scripts/`: generators for files checked into `src/`
   (`facefinder.mjs` writes the face cascade module, `country-names.mjs` the

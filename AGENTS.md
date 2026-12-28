@@ -40,9 +40,10 @@ internet to read.
   the icons (`src/ui/icons.ts`) come from it. A change there usually belongs
   here too, and the reverse.
 - Pure logic lives in `src/core/` and `src/api/` with tests in
-  `src/__tests__/`; native work goes through the peer dependencies. The one
-  exception is the NFC chip reader (`android/`, `ios/`, `docs/nfc.md`), which
-  must stay off by default. Never add other native code without a discussion
-  first.
+  `src/__tests__/`; native work goes through the peer dependencies, with two
+  exceptions in `android/` and `ios/`: the photo crop (`VerifNerImage`, which
+  writes only to the app's private cache) and the NFC chip reader
+  (`docs/nfc.md`), which must stay off by default. Never add other native
+  code without a discussion first.
 - Run `npm run typecheck`, `npm run lint` and `npm test` before opening a pull
   request.

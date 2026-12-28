@@ -7,7 +7,7 @@ import com.facebook.react.uimanager.ViewManager
 
 class VerifNerNfcPackage : ReactPackage {
     override fun createNativeModules(reactContext: ReactApplicationContext): List<NativeModule> =
-        listOf(VerifNerNfcModule(reactContext))
+        listOf(VerifNerNfcModule(reactContext), VerifNerImageModule(reactContext))
 
     override fun createViewManagers(reactContext: ReactApplicationContext): List<ViewManager<*, *>> = emptyList()
 }

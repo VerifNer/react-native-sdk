@@ -2,8 +2,9 @@ require "json"
 
 package = JSON.parse(File.read(File.join(__dir__, "package.json")))
 
-# The package is JavaScript except for the NFC chip reader. An app turns it on
-# in its Podfile, before `use_native_modules!`:
+# Native code: the photo crop (ios/VerifNerImage.swift), always built, and the
+# NFC chip reader, off by default. An app turns the reader on in its Podfile,
+# before `use_native_modules!`:
 #   $VerifNerNfcEnabled = true
 # (or VERIFNER_NFC=1 in the environment). Off, only a stub is compiled.
 nfc_enabled = (defined?($VerifNerNfcEnabled) && $VerifNerNfcEnabled) || ENV["VERIFNER_NFC"] == "1"

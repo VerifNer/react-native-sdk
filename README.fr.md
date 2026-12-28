@@ -57,7 +57,7 @@ Trois acteurs, et une règle : **la clé secrète reste sur votre serveur**.
 
 ```sh
 npm install @verifner/react-native react-native-vision-camera@^4.6 \
-  react-native-svg @react-native-community/image-editor
+  react-native-svg
 cd ios && pod install
 ```
 
@@ -66,7 +66,7 @@ puis ajoutez l'autorisation de la caméra (`NSCameraUsageDescription` sur iOS,
 
 ```sh
 npx expo install @verifner/react-native react-native-vision-camera \
-  react-native-svg @react-native-community/image-editor
+  react-native-svg
 ```
 
 avec `"plugins": ["@verifner/react-native"]` dans `app.json`, qui écrit
@@ -140,8 +140,8 @@ le NFC, les fichiers de la puce ne partent que vers `apiUrl`, avec le jeton
 client de la session. Le SDK n'envoie aucune statistique, aucun rapport de
 plantage, aucun identifiant de l'appareil. Passez `removeFile` pour que le
 parcours supprime chaque photo du cache de l'application dès qu'il n'en a
-plus besoin. Le détail, avec une réserve pour Android 7 à 10 :
-[Données et vie privée](docs/reference.fr.md#données-et-vie-privée). Ce que
+plus besoin. Tous les fichiers restent dans le cache privé de l'application.
+Le détail : [Données et vie privée](docs/reference.fr.md#données-et-vie-privée). Ce que
 VerifNer conserve, et combien de temps :
 [conservation des données](https://docs.verifner.com/reference/data-retention).
 

@@ -214,8 +214,8 @@ Le choix de la personne n'est pas la décision : avec `'optional'`, votre
 serveur ou une règle Flux décide de ce que vaut une vérification sans
 `chip_authenticity`.
 
-Le lecteur est le seul code natif du paquet, et il est **désactivé par
-défaut** : il n'est compilé que si l'application le demande. Son activation
+Le lecteur est **désactivé par défaut** : il n'est compilé que si
+l'application le demande. Son activation
 (une ligne par plateforme, plus la capacité NFC sur iOS), l'utilisation sans
 interface et l'état d'avancement sont décrits dans
 [docs/nfc.md](nfc.md) (en anglais).
@@ -236,10 +236,10 @@ de la session :
 Ce qui reste sur le téléphone : les photos que le parcours écrit dans le
 cache de l'application, le temps qu'il en a besoin. Avec `removeFile`, il
 supprime chacune aussitôt ; sans, elles restent jusqu'à ce que le système
-vide le cache. Sous Android 7 à 10, les copies recadrées peuvent se trouver
-dans le cache externe de l'application, que les applications ayant la
-permission de stockage peuvent lire sur ces versions :
-l'[évaluation de sécurité](security/masvs.md) l'explique.
+vide le cache. Tous les fichiers sont dans le cache privé de l'application,
+qu'aucune autre application ne peut lire ; les copies recadrées par le SDK
+sont aussi supprimées à chaque démarrage de l'application.
+L'[évaluation de sécurité](security/masvs.md) donne le détail.
 
 Le SDK n'envoie aucune statistique, aucun rapport de plantage, aucun
 identifiant de l'appareil, et n'appelle aucun autre serveur. Les drapeaux du

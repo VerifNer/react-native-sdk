@@ -7,6 +7,22 @@ the API, and the **Breaking** section says how.
 
 ## [Unreleased]
 
+### Breaking
+
+- `@react-native-community/image-editor` is no longer needed: the SDK crops,
+  scales and compresses photos with its own native module. Remove it from
+  your app if nothing else uses it, and **rebuild the app** (`pod install`,
+  or `npx expo prebuild` and a new development build): a JavaScript reload
+  is not enough, since the module is native.
+
+### Security
+
+- Cropped photos are always written to the app's internal cache. The image
+  editor picked the external app cache when it had more free space, which
+  apps holding the storage permission could read on Android 7 to 10 (the
+  known issue of 0.1.0-alpha.3). The SDK's cropped copies are also deleted
+  each time the app starts.
+
 ### Added
 
 - An Expo config plugin: `"plugins": ["@verifner/react-native"]` in
