@@ -126,7 +126,7 @@ The `package.json` file contains various scripts for common tasks:
 
 - Keep it small and focused on one change.
 - Make sure the type check, lint and tests pass.
-- Update the README (both languages) and the `## Unreleased` section of
+- Update the README and `docs/` (both languages) and the `## Unreleased` section of
   `CHANGELOG.md` when the change is visible to integrators.
 - Follow the pull request template.
 - For a change to the public API or a new native dependency, open an issue
