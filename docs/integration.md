@@ -62,13 +62,19 @@ app.post('/kyc/session', async (req, res) => {
 
 ## Step 2: install the SDK
 
+**React Native CLI**
+
 ```sh
-npm install @verifner/react-native \
-  react-native-vision-camera@^4.6 \
-  react-native-svg \
-  @react-native-community/image-editor \
-  react-native-safe-area-context
+npm install @verifner/react-native react-native-vision-camera@^4.6 \
+  react-native-svg @react-native-community/image-editor
 cd ios && pod install
+```
+
+**Expo** (a development build: Expo Go cannot load the camera library)
+
+```sh
+npx expo install @verifner/react-native react-native-vision-camera \
+  react-native-svg @react-native-community/image-editor
 ```
 
 | Package | Why |
@@ -76,42 +82,43 @@ cd ios && pod install
 | `react-native-vision-camera` ^4.6 | The camera. Any other camera library fits behind a [small adapter](reference.md#another-camera-library) |
 | `react-native-svg` ≥ 15 | Icons and illustrations |
 | `@react-native-community/image-editor` ≥ 4.2 | Crops the photo to the guide and compresses it to about 300 KB |
-| `react-native-safe-area-context` | Keeps the flow clear of the status and navigation bars. Most apps already have it |
 
-**Expo.** Install with `npx expo install` so the versions match your SDK, and
-let vision-camera's config plugin write the permission (instead of step 3):
+## Step 3: allow the camera
 
-```sh
-npx expo install @verifner/react-native react-native-vision-camera \
-  react-native-svg @react-native-community/image-editor react-native-safe-area-context
-```
+**Expo.** Add the SDK's config plugin to `app.json`; it writes the camera
+permission for both platforms:
 
 ```json
 {
   "expo": {
-    "plugins": [
-      ["react-native-vision-camera", {
-        "cameraPermissionText": "La caméra photographie votre pièce d'identité et votre visage.",
-        "enableMicrophonePermission": false
-      }]
-    ]
+    "plugins": ["@verifner/react-native"]
   }
 }
 ```
 
 Then `npx expo prebuild` and run a development build (`npx expo run:android`,
-`npx expo run:ios`).
+`npx expo run:ios`). The plugin's options:
 
-## Step 3: allow the camera
+| Option | Default | Description |
+|---|---|---|
+| `cameraPermission` | A French sentence | The text iOS shows when the flow first opens the camera |
+| `nfc` | `false` | `true`, or `{ "usageDescription": "…" }`, turns on the [NFC chip reader](nfc.md) and writes its setup |
 
-**iOS**, in `ios/<YourApp>/Info.plist`:
+```json
+["@verifner/react-native", { "cameraPermission": "The camera photographs your ID and your face." }]
+```
+
+vision-camera's own config plugin is not needed. If you keep it, set
+`"enableMicrophonePermission": false`: the flow never records sound.
+
+**React Native CLI.** iOS, in `ios/<YourApp>/Info.plist`:
 
 ```xml
 <key>NSCameraUsageDescription</key>
 <string>Nous utilisons la caméra pour photographier votre pièce d'identité et prendre un selfie.</string>
 ```
 
-**Android**, in `android/app/src/main/AndroidManifest.xml`:
+Android, in `android/app/src/main/AndroidManifest.xml`:
 
 ```xml
 <uses-permission android:name="android.permission.CAMERA" />
@@ -175,10 +182,13 @@ export function KycScreen({ navigation }: Props) {
 
 Three things to get right:
 
-- **`SafeAreaProvider`** must wrap your app once, at the root (see the
+- **Keep it clear of the system bars.** Pass the screen's safe-area insets
+  as padding, as above. The SDK does not need a library for this; the
+  example uses `react-native-safe-area-context`, which most apps already
+  have (its `SafeAreaProvider` must wrap your app once, at the root: see the
   [library's setup](https://github.com/AppAndFlow/react-native-safe-area-context#usage)).
-  Without the padding above, the flow sits under Android's status and
-  navigation bars. React Native's own `SafeAreaView` does nothing on Android.
+  Without the padding, the flow sits under Android's status and navigation
+  bars. React Native's own `SafeAreaView` does nothing on Android.
 - **Give the flow the whole screen.** It fills its parent (`flex: 1`); do not
   put it in a scroll view or under your own header.
 - **`onComplete` means "photos received", not "verified".** By default the
@@ -279,7 +289,7 @@ indisponible ».
 
 | What you see | Cause | Fix |
 |---|---|---|
-| The flow is under the clock, or its button under the navigation bar (Android) | The flow was not given the safe area | Pass the insets as padding (step 4), with `SafeAreaProvider` at the root of the app |
+| The flow is under the clock, or its button under the navigation bar (Android) | The flow was not given the safe area | Pass the safe-area insets as padding (step 4) |
 | The app crashes or shows a red screen when the camera opens, in Expo Go | Expo Go cannot load native camera code | Use a development build (`npx expo prebuild`, then run it) |
 | « Caméra inaccessible » straight away | Permission missing from `Info.plist` or the manifest, or the app was not rebuilt | Step 3, then rebuild |
 | « Session expirée » on the first screen | The session is older than 15 minutes, or was already used | Open a new session for each attempt (step 1); never reuse one |

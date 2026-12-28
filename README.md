@@ -51,20 +51,24 @@ Three parties, and one rule: **the secret key stays on your server**.
 
 ## Quick start
 
-**1. Install** (Expo: `npx expo install`, then a development build; see the
-[guide](docs/integration.md#step-2-install-the-sdk)):
+**1. Install.** React Native CLI:
 
 ```sh
-npm install @verifner/react-native \
-  react-native-vision-camera@^4.6 \
-  react-native-svg \
-  @react-native-community/image-editor \
-  react-native-safe-area-context
+npm install @verifner/react-native react-native-vision-camera@^4.6 \
+  react-native-svg @react-native-community/image-editor
 cd ios && pod install
 ```
 
-Add the camera permission (`NSCameraUsageDescription` on iOS,
-`android.permission.CAMERA` on Android): [step 3](docs/integration.md#step-3-allow-the-camera).
+then add the camera permission (`NSCameraUsageDescription` on iOS,
+`android.permission.CAMERA` on Android). Expo, in a development build:
+
+```sh
+npx expo install @verifner/react-native react-native-vision-camera \
+  react-native-svg @react-native-community/image-editor
+```
+
+with `"plugins": ["@verifner/react-native"]` in `app.json`, which writes the
+permission for you. Details: [steps 2 and 3](docs/integration.md#step-2-install-the-sdk).
 
 **2. Your server opens a session** with your secret key, and gives the app
 only its `id` and `client_token`:
