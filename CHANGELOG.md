@@ -7,6 +7,22 @@ the API, and the **Breaking** section says how.
 
 ## [Unreleased]
 
+### Added
+
+- An Expo config plugin: `"plugins": ["@verifner/react-native"]` in
+  `app.json` writes the camera permission on both platforms, so
+  vision-camera's own plugin is no longer needed (and no microphone
+  permission comes with it). `cameraPermission` sets the iOS text;
+  `nfc: true` turns on the chip reader and writes its whole setup (build
+  switches, iOS 15.1, the NFC capability and `Info.plist` keys).
+
+### Documentation
+
+- The README was split: a short front page, with the integration guide and
+  the reference in `docs/`, in English and French.
+- `react-native-safe-area-context` is no longer in the install command: the
+  SDK does not use it. Any source of safe-area insets works.
+
 ## [0.1.0-alpha.3] - 2026-12-27
 
 ### Security

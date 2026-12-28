@@ -17,6 +17,7 @@
       "types": "./lib/typescript/adapters/vision-camera.d.ts",
       "default": "./lib/module/adapters/vision-camera.js"
     },
+    "./app.plugin.js": "./app.plugin.js",
     "./package.json": "./package.json"
   },
   "files": [
@@ -25,6 +26,8 @@
     "vision-camera",
     "*.podspec",
     "ios",
+    "app.plugin.js",
+    "plugin",
     "CHANGELOG.md",
     "android",
     "!**/__tests__",
@@ -75,12 +78,16 @@
   },
   "peerDependencies": {
     "@react-native-community/image-editor": ">=4.2.0",
+    "expo": ">=50.0.0",
     "react": ">=18.2.0",
     "react-native": ">=0.74.0",
     "react-native-svg": ">=15.0.0",
     "react-native-vision-camera": "^4.6.0"
   },
   "peerDependenciesMeta": {
+    "expo": {
+      "optional": true
+    },
     "react-native-vision-camera": {
       "optional": true
     }
@@ -124,7 +131,8 @@
       "<rootDir>/lib/"
     ],
     "testMatch": [
-      "<rootDir>/src/**/__tests__/**/*.test.ts?(x)"
+      "<rootDir>/src/**/__tests__/**/*.test.ts?(x)",
+      "<rootDir>/plugin/**/__tests__/**/*.test.js"
     ]
   },
   "prettier": {

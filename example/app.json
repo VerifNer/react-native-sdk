@@ -17,17 +17,20 @@
     },
     "plugins": [
       [
-        "react-native-vision-camera",
+        "@verifner/react-native",
         {
-          "cameraPermissionText": "La caméra photographie votre pièce d'identité et votre visage pour vérifier votre identité.",
-          "enableMicrophonePermission": false
+          "cameraPermission": "La caméra photographie votre pièce d'identité et votre visage pour vérifier votre identité."
         }
       ],
       [
         "expo-build-properties",
         {
-          "android": { "usesCleartextTraffic": true },
-          "ios": { "deploymentTarget": "15.1" }
+          "android": {
+            "usesCleartextTraffic": true
+          },
+          "ios": {
+            "deploymentTarget": "15.1"
+          }
         }
       ]
     ]

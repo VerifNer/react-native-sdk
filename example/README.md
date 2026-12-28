@@ -88,16 +88,10 @@ over https.
 
 The panel's « Lecture de la puce (NFC) » sets the flow's `nfc` policy:
 off, optional (the default here) or required. The SDK's native reader is
-off by default, so the step only appears once the build turns it on. After
-`npx expo prebuild`, add to `android/gradle.properties`:
-
-```properties
-verifnerNfcEnabled=true
-android.packagingOptions.excludes=META-INF/versions/9/OSGI-INF/MANIFEST.MF
-```
-
-then `npm run android` again. iOS needs the NFC capability and two
-`Info.plist` keys: see [docs/nfc.md](../docs/nfc.md). The example depends
+off by default, so the step only appears once the build turns it on: in
+`app.json`, give the SDK's plugin `"nfc": true`, then `npx expo prebuild`
+and `npm run android` again. On iOS the NFC capability needs a paid Apple
+Developer team: see [docs/nfc.md](../docs/nfc.md). The example depends
 on the package itself (`"@verifner/react-native": "file:.."`) so that this
 native module is linked; its JavaScript still runs from `../src`.
 

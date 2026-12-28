@@ -64,13 +64,20 @@ app.post('/kyc/session', async (req, res) => {
 
 ## Étape 2 : installer le SDK
 
+**React Native CLI**
+
 ```sh
-npm install @verifner/react-native \
-  react-native-vision-camera@^4.6 \
-  react-native-svg \
-  @react-native-community/image-editor \
-  react-native-safe-area-context
+npm install @verifner/react-native react-native-vision-camera@^4.6 \
+  react-native-svg @react-native-community/image-editor
 cd ios && pod install
+```
+
+**Expo** (un development build : Expo Go ne peut pas charger la bibliothèque
+de caméra)
+
+```sh
+npx expo install @verifner/react-native react-native-vision-camera \
+  react-native-svg @react-native-community/image-editor
 ```
 
 | Paquet | Rôle |
@@ -78,43 +85,44 @@ cd ios && pod install
 | `react-native-vision-camera` ^4.6 | La caméra. Toute autre bibliothèque de caméra se branche avec un [petit adaptateur](reference.fr.md#une-autre-bibliothèque-de-caméra) |
 | `react-native-svg` ≥ 15 | Icônes et illustrations |
 | `@react-native-community/image-editor` ≥ 4.2 | Recadre la photo sur le cadre et la compresse à environ 300 Ko |
-| `react-native-safe-area-context` | Garde le parcours hors des barres d'état et de navigation. La plupart des applications l'ont déjà |
 
-**Expo.** Installez avec `npx expo install`, pour que les versions suivent
-votre SDK, et laissez le plugin de configuration de vision-camera écrire
-l'autorisation (à la place de l'étape 3) :
+## Étape 3 : autoriser la caméra
 
-```sh
-npx expo install @verifner/react-native react-native-vision-camera \
-  react-native-svg @react-native-community/image-editor react-native-safe-area-context
-```
+**Expo.** Ajoutez le plugin de configuration du SDK à `app.json` ; il écrit
+l'autorisation de la caméra pour les deux plateformes :
 
 ```json
 {
   "expo": {
-    "plugins": [
-      ["react-native-vision-camera", {
-        "cameraPermissionText": "La caméra photographie votre pièce d'identité et votre visage.",
-        "enableMicrophonePermission": false
-      }]
-    ]
+    "plugins": ["@verifner/react-native"]
   }
 }
 ```
 
 Puis `npx expo prebuild` et lancez un development build (`npx expo run:android`,
-`npx expo run:ios`).
+`npx expo run:ios`). Les options du plugin :
 
-## Étape 3 : autoriser la caméra
+| Option | Par défaut | Description |
+|---|---|---|
+| `cameraPermission` | Une phrase en français | Le texte qu'iOS affiche à la première ouverture de la caméra |
+| `nfc` | `false` | `true`, ou `{ "usageDescription": "…" }`, active le [lecteur de puce NFC](nfc.md) (en anglais) et écrit sa configuration |
 
-**iOS**, dans `ios/<VotreApp>/Info.plist` :
+```json
+["@verifner/react-native", { "cameraPermission": "La caméra photographie votre pièce et votre visage." }]
+```
+
+Le plugin de configuration de vision-camera n'est pas nécessaire. Si vous le
+gardez, mettez `"enableMicrophonePermission": false` : le parcours
+n'enregistre jamais de son.
+
+**React Native CLI.** iOS, dans `ios/<VotreApp>/Info.plist` :
 
 ```xml
 <key>NSCameraUsageDescription</key>
 <string>Nous utilisons la caméra pour photographier votre pièce d'identité et prendre un selfie.</string>
 ```
 
-**Android**, dans `android/app/src/main/AndroidManifest.xml` :
+Android, dans `android/app/src/main/AndroidManifest.xml` :
 
 ```xml
 <uses-permission android:name="android.permission.CAMERA" />
@@ -178,12 +186,14 @@ export function KycScreen({ navigation }: Props) {
 
 Trois points à ne pas manquer :
 
-- **`SafeAreaProvider`** doit envelopper votre application une fois, à la
-  racine (voir la
+- **Gardez-le hors des barres du système.** Passez les marges de la zone
+  sûre de l'écran en `padding`, comme ci-dessus. Le SDK n'a pas besoin d'une
+  bibliothèque pour cela ; l'exemple utilise `react-native-safe-area-context`,
+  que la plupart des applications ont déjà (son `SafeAreaProvider` doit
+  envelopper votre application une fois, à la racine : voir la
   [mise en place de la bibliothèque](https://github.com/AppAndFlow/react-native-safe-area-context#usage)).
-  Sans la marge ci-dessus, le parcours passe sous les barres d'état et de
-  navigation d'Android. Le `SafeAreaView` de React Native ne fait rien sur
-  Android.
+  Sans cette marge, le parcours passe sous les barres d'état et de navigation
+  d'Android. Le `SafeAreaView` de React Native ne fait rien sur Android.
 - **Donnez tout l'écran au parcours.** Il remplit son parent (`flex: 1`) ; ne
   le placez ni dans une vue défilante, ni sous votre propre en-tête.
 - **`onComplete` veut dire « photos reçues », pas « vérifié ».** Par défaut,
@@ -290,7 +300,7 @@ momentanément indisponible ».
 
 | Ce que vous voyez | Cause | Solution |
 |---|---|---|
-| Le parcours passe sous l'heure, ou son bouton sous la barre de navigation (Android) | Le parcours n'a pas reçu la zone sûre de l'écran | Passez les marges en `padding` (étape 4), avec `SafeAreaProvider` à la racine de l'application |
+| Le parcours passe sous l'heure, ou son bouton sous la barre de navigation (Android) | Le parcours n'a pas reçu la zone sûre de l'écran | Passez les marges de la zone sûre en `padding` (étape 4) |
 | L'application plante ou affiche un écran rouge à l'ouverture de la caméra, dans Expo Go | Expo Go ne peut pas charger le code natif de la caméra | Utilisez un development build (`npx expo prebuild`, puis lancez-le) |
 | « Caméra inaccessible » dès l'ouverture | Autorisation absente de `Info.plist` ou du manifeste, ou application non recompilée | Étape 3, puis recompilez |
 | « Session expirée » dès le premier écran | La session a plus de 15 minutes, ou a déjà servi | Ouvrez une nouvelle session à chaque tentative (étape 1) ; n'en réutilisez jamais |

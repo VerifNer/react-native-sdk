@@ -20,6 +20,21 @@ Status:
 
 ## Turning it on
 
+**Expo**: one option of the SDK's config plugin does everything below, on
+both platforms, at `npx expo prebuild`:
+
+```json
+["@verifner/react-native", { "nfc": true }]
+```
+
+or `{ "nfc": { "usageDescription": "…" } }` for your own iOS text. It sets
+`verifnerNfcEnabled` and the packaging rule in `gradle.properties`, the
+`Podfile` switch, iOS 15.1 as the deployment target, the NFC capability and
+the two `Info.plist` keys. On iOS the capability still needs a paid Apple
+Developer team.
+
+**React Native CLI**: by hand, as follows.
+
 **Android** (`minSdk 24`)
 
 1. In `android/gradle.properties`:
@@ -41,16 +56,6 @@ Status:
 
 The `NFC` permission then comes with the package's manifest, declared as not
 required so the app still installs on phones without NFC.
-
-In an Expo app after `expo prebuild`, both go in `android/gradle.properties`
-(Expo's template reads `android.packagingOptions.*` from there):
-
-```properties
-verifnerNfcEnabled=true
-android.packagingOptions.excludes=META-INF/versions/9/OSGI-INF/MANIFEST.MF
-```
-
-A config plugin that writes them for you is not done yet (see below).
 
 **iOS** (iOS 15.1, iPhone 7 or later; no iPad)
 
@@ -174,7 +179,6 @@ OpenSSL-Universal Apache-2.0.
 
 ## Not done
 
-- An Expo config plugin for the setup above.
 - `required` on a phone without NFC could offer to go on on another phone
   (a QR code to the hosted page); today it stops.
 - Active / Chip Authentication (a cloned chip is not detected).
