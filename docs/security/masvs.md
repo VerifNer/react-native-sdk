@@ -11,8 +11,7 @@ it does not cover the app that embeds it or the VerifNer API. An app passes
 MASVS as a whole, so each control below says what the SDK does and what
 remains for the integrating app.
 
-Assessed version: the next release after 0.1.0-alpha.3 (the SDK's own photo
-crop).
+Assessed version: 0.1.0-alpha.4.
 
 ## Summary
 
