@@ -22,6 +22,7 @@ import {
   searchCountries,
 } from '../core/countries';
 import { I } from './icons';
+import { fontFor } from '../core/theme';
 import { Label, Page, Txt, useFlow } from './kit';
 import { Svg } from './Svg';
 
@@ -131,7 +132,7 @@ export function CountryPicker({
   flags: string | false;
   onPick: (code: string) => void;
 }) {
-  const { palette, lang, T } = useFlow();
+  const { palette, lang, T, fonts } = useFlow();
   const [query, setQuery] = useState('');
   const entries = useMemo(() => {
     const rows: Entry[] = [];
@@ -226,6 +227,7 @@ export function CountryPicker({
             backgroundColor: palette.surface,
             borderRadius: palette.radius === 4 ? 4 : 12,
           },
+          fontFor(fonts, '400', false),
         ]}
       />
       <View
@@ -246,7 +248,7 @@ const f = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth,
   },
-  code: { fontWeight: '700', letterSpacing: 0.3 },
+  code: { fontWeight: '500', letterSpacing: 0.3 },
   row: {
     height: ROW,
     flexDirection: 'row',
@@ -256,7 +258,7 @@ const f = StyleSheet.create({
     borderRadius: 10,
   },
   name: { flex: 1, fontSize: 16.5 },
-  nameOn: { fontWeight: '700' },
+  nameOn: { fontWeight: '500' },
   label: { height: LABEL, justifyContent: 'flex-end' },
   search: {
     marginTop: 20,

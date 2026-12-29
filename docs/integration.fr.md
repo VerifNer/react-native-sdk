@@ -88,7 +88,8 @@ npx expo install @verifner/react-native react-native-vision-camera \
 ## Étape 3 : autoriser la caméra
 
 **Expo.** Ajoutez le plugin de configuration du SDK à `app.json` ; il écrit
-l'autorisation de la caméra pour les deux plateformes :
+l'autorisation de la caméra pour les deux plateformes et intègre la police de
+VerifNer, Figtree :
 
 ```json
 {
@@ -105,6 +106,7 @@ Puis `npx expo prebuild` et lancez un development build (`npx expo run:android`,
 |---|---|---|
 | `cameraPermission` | Une phrase en français | Le texte qu'iOS affiche à la première ouverture de la caméra |
 | `nfc` | `false` | `true`, ou `{ "usageDescription": "…" }`, active le [lecteur de puce NFC](nfc.md) (en anglais) et écrit sa configuration |
+| `font` | `true` | Intègre Figtree (Regular et Medium, depuis `assets/fonts` du paquet) : copiée dans `ios/<VotreApp>/` comme ressource listée dans `UIAppFonts`, et dans `android/app/src/main/assets/fonts/`. Le parcours l'utilise quand votre application ne donne pas sa propre police. `false` n'intègre rien et le parcours prend la police du système ; mettez-le aussi si votre application intègre déjà des fichiers nommés `Figtree-Regular.ttf` ou `Figtree-Medium.ttf` |
 
 ```json
 ["@verifner/react-native", { "cameraPermission": "La caméra photographie votre pièce et votre visage." }]
@@ -129,6 +131,13 @@ Android, dans `android/app/src/main/AndroidManifest.xml` :
 
 Le SDK demande lui-même l'autorisation à la personne, à la première
 ouverture de la caméra. Recompilez l'application après ces changements.
+
+Sans Expo, le parcours utilise la police du système. Pour la police Figtree
+de VerifNer, liez à votre application les deux fichiers de
+`node_modules/@verifner/react-native/assets/fonts/` (par exemple avec
+`react-native-asset`) et passez `appearance={{ fonts: 'figtree' }}` : le
+parcours ne peut pas savoir seul qu'une application sans Expo les a, et iOS
+signale comme une erreur une police qu'il n'a pas.
 
 ## Étape 4 : afficher le parcours
 

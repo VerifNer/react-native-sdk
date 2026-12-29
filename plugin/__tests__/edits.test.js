@@ -1,20 +1,27 @@
+const { Buffer } = require('buffer');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const edits = require('../edits');
 
 const opts = (props) => edits.readOptions(props);
 
 describe('Expo plugin: options', () => {
-  it('defaults to the camera alone', () => {
+  it('defaults to the camera and the font', () => {
     expect(opts(undefined)).toEqual({
       cameraText: undefined,
       nfc: false,
       nfcText: undefined,
+      font: true,
     });
     expect(opts({ nfc: true }).nfc).toBe(true);
     expect(opts({ nfc: { usageDescription: 'Lire la puce' } })).toEqual({
       cameraText: undefined,
       nfc: true,
       nfcText: 'Lire la puce',
+      font: true,
     });
+    expect(opts({ font: false }).font).toBe(false);
   });
 
   it('refuses what it does not know', () => {
@@ -27,6 +34,7 @@ describe('Expo plugin: options', () => {
       'unknown nfc option "text"'
     );
     expect(() => opts([])).toThrow('must be an object');
+    expect(() => opts({ font: 'figtree' })).toThrow('font must be');
   });
 });
 
@@ -49,7 +57,10 @@ describe('Expo plugin: iOS', () => {
 
   it('adds nothing for NFC unless asked', () => {
     const plist = edits.editInfoPlist({}, opts());
-    expect(Object.keys(plist)).toEqual(['NSCameraUsageDescription']);
+    expect(Object.keys(plist)).toEqual([
+      'NSCameraUsageDescription',
+      'UIAppFonts',
+    ]);
     expect(edits.editEntitlements({}, opts())).toEqual({});
     expect(edits.editPodfileProperties({}, opts())).toEqual({});
     expect(edits.editPodfile('platform :ios\n', opts())).toBe(
@@ -104,6 +115,64 @@ describe('Expo plugin: iOS', () => {
         'ios.deploymentTarget'
       ]
     ).toBe('16');
+  });
+});
+
+describe('Expo plugin: the font', () => {
+  it("lists Figtree in UIAppFonts once, after the app's own, unless turned off", () => {
+    const plist = edits.editInfoPlist({ UIAppFonts: ['Mine.ttf'] }, opts());
+    edits.editInfoPlist(plist, opts());
+    expect(plist.UIAppFonts).toEqual([
+      'Mine.ttf',
+      'Figtree-Regular.ttf',
+      'Figtree-Medium.ttf',
+    ]);
+    expect(
+      edits.editInfoPlist({}, opts({ font: false })).UIAppFonts
+    ).toBeUndefined();
+  });
+
+  it('ships the files it embeds, named after their PostScript names', () => {
+    expect(edits.FONT_FILES).toEqual([
+      'Figtree-Regular.ttf',
+      'Figtree-Medium.ttf',
+    ]);
+    for (const f of [...edits.FONT_FILES, 'OFL.txt'])
+      expect(fs.existsSync(path.join(edits.FONT_SOURCE, f))).toBe(true);
+    // The name table (UTF-16BE) carries the PostScript name iOS looks up.
+    for (const f of edits.FONT_FILES) {
+      const ps = Buffer.from(f.replace('.ttf', ''), 'utf16le').swap16();
+      expect(
+        fs.readFileSync(path.join(edits.FONT_SOURCE, f)).includes(ps)
+      ).toBe(true);
+    }
+    expect(edits.ANDROID_FONT_DIR).toBe(
+      path.join('app', 'src', 'main', 'assets', 'fonts')
+    );
+  });
+
+  it('copies the files, creating the folder, and leaves identical ones alone', () => {
+    const dir = path.join(
+      fs.mkdtempSync(path.join(os.tmpdir(), 'vn-fonts-')),
+      'assets',
+      'fonts'
+    );
+    const written = edits.copyFonts(dir);
+    expect(written.map((p) => path.basename(p))).toEqual(edits.FONT_FILES);
+    for (const p of written)
+      expect(
+        fs
+          .readFileSync(p)
+          .equals(
+            fs.readFileSync(path.join(edits.FONT_SOURCE, path.basename(p)))
+          )
+      ).toBe(true);
+    const before = fs.statSync(written[0]).mtimeMs;
+    fs.writeFileSync(written[1], 'old');
+    edits.copyFonts(dir);
+    expect(fs.statSync(written[0]).mtimeMs).toBe(before);
+    expect(fs.readFileSync(written[1]).length).toBeGreaterThan(1000);
+    fs.rmSync(path.dirname(path.dirname(dir)), { recursive: true });
   });
 });
 

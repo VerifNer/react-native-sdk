@@ -1,6 +1,8 @@
 // The changes the Expo config plugin makes, as plain functions on plain
 // objects, so they can be tested without Expo. `withVerifNer.js` applies them
 // through Expo's mods.
+const fs = require('fs');
+const path = require('path');
 
 /** Shown by iOS when the flow first opens the camera. */
 const DEFAULT_CAMERA_TEXT =
@@ -15,6 +17,15 @@ const NFC_IOS_MIN = '15.1';
 /** JMRTD brings two BouncyCastle jars that carry this same file. */
 const NFC_PACKAGING_EXCLUDE = 'META-INF/versions/9/OSGI-INF/MANIFEST.MF';
 const PODFILE_FLAG = '$VerifNerNfcEnabled = true';
+/**
+ * VerifNer's font, shipped in the package with its licence. Each file is
+ * named after its PostScript name, so `fontFamily: 'Figtree-Regular'` finds
+ * it on iOS (PostScript name) and on Android (`assets/fonts/<name>.ttf`).
+ */
+const FONT_FILES = ['Figtree-Regular.ttf', 'Figtree-Medium.ttf'];
+const FONT_SOURCE = path.join(__dirname, '..', 'assets', 'fonts');
+/** Where Android looks for `fontFamily: '<name>'`, under `android/`. */
+const ANDROID_FONT_DIR = path.join('app', 'src', 'main', 'assets', 'fonts');
 
 /** The plugin's options, checked; anything else is refused. */
 function readOptions(props) {
@@ -25,7 +36,7 @@ function readOptions(props) {
     );
   }
   for (const k of Object.keys(o)) {
-    if (k !== 'cameraPermission' && k !== 'nfc') {
+    if (k !== 'cameraPermission' && k !== 'nfc' && k !== 'font') {
       throw new Error(`@verifner/react-native: unknown plugin option "${k}"`);
     }
   }
@@ -36,6 +47,9 @@ function readOptions(props) {
     throw new Error(
       '@verifner/react-native: cameraPermission must be a string'
     );
+  }
+  if (o.font !== undefined && typeof o.font !== 'boolean') {
+    throw new Error('@verifner/react-native: font must be true or false');
   }
   const nfc = o.nfc ?? false;
   if (typeof nfc !== 'boolean') {
@@ -54,6 +68,7 @@ function readOptions(props) {
     cameraText: o.cameraPermission,
     nfc: nfc !== false,
     nfcText: typeof nfc === 'object' ? nfc.usageDescription : undefined,
+    font: o.font !== false,
   };
 }
 
@@ -85,7 +100,25 @@ function editInfoPlist(plist, opts) {
       ICAO_AID
     );
   }
+  // Files at the root of the app bundle, where the Xcode project copies them.
+  if (opts.font) for (const f of FONT_FILES) addToArray(plist, 'UIAppFonts', f);
   return plist;
+}
+
+/**
+ * Copies the font files into `dir`, creating it; a file already there with
+ * the same bytes is left alone. Returns the paths written to.
+ */
+function copyFonts(dir) {
+  fs.mkdirSync(dir, { recursive: true });
+  return FONT_FILES.map((f) => {
+    const from = path.join(FONT_SOURCE, f);
+    const to = path.join(dir, f);
+    const bytes = fs.readFileSync(from);
+    if (!fs.existsSync(to) || !fs.readFileSync(to).equals(bytes))
+      fs.writeFileSync(to, bytes);
+    return to;
+  });
 }
 
 function editEntitlements(ent, opts) {
@@ -161,6 +194,10 @@ module.exports = {
   DEFAULT_NFC_TEXT,
   ICAO_AID,
   NFC_PACKAGING_EXCLUDE,
+  FONT_FILES,
+  FONT_SOURCE,
+  ANDROID_FONT_DIR,
+  copyFonts,
   readOptions,
   editInfoPlist,
   editEntitlements,

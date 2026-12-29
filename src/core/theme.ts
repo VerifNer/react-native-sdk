@@ -118,16 +118,17 @@ export interface AppearanceColors {
 
 /**
  * Fonts registered in the app. On Android each weight of a custom font is a
- * family of its own (`Inter-Bold`), so give one per weight; with only
- * `regular`, the other weights ask the system to embolden it.
+ * family of its own (`Inter-Medium`), so give one per weight; with only
+ * `regular`, the other weights ask the system to embolden it. The flow draws
+ * two weights: 500 (titles and buttons) and 400 (everything else).
  */
 export interface AppearanceFonts {
   regular?: string;
-  /** 500 and 600. */
+  /** 500 and 600: titles and buttons. */
   medium?: string;
-  /** 700 and above. */
+  /** 700 and above. No text of the flow is drawn this heavy. */
   bold?: string;
-  /** Screen titles; `bold` (or `regular`) when not set. */
+  /** Screen titles; `medium` (or `regular`) when not set. */
   heading?: string;
 }
 
@@ -137,7 +138,78 @@ export interface Appearance {
   colors?: AppearanceColors;
   /** Used in the dark theme. */
   darkColors?: AppearanceColors;
-  fonts?: AppearanceFonts;
+  /**
+   * The app's fonts by weight, or `'figtree'`: VerifNer's Figtree, which the
+   * app embeds itself (the Expo plugin does it, or the files in the
+   * package's `assets/fonts`). Without fonts, the flow uses Figtree when the
+   * Expo plugin embedded it, else the system font.
+   */
+  fonts?: AppearanceFonts | 'figtree';
+}
+
+/**
+ * VerifNer's font, as the Expo plugin embeds it. The file names are the
+ * PostScript names, so the same family names work on iOS (which looks up the
+ * PostScript name) and Android (which looks up `assets/fonts/<name>.ttf`).
+ */
+export const FIGTREE: Readonly<AppearanceFonts> = {
+  regular: 'Figtree-Regular',
+  medium: 'Figtree-Medium',
+  bold: 'Figtree-Medium',
+};
+
+/**
+ * The fonts built into the app, as Expo lists them: `expo-font`'s native
+ * module reads `UIAppFonts` on iOS and `assets/fonts/` on Android, which is
+ * where the plugin puts Figtree at prebuild. Read from the global Expo
+ * installs (`expo.modules.ExpoFontLoader`, a property Expo keeps for
+ * libraries outside Expo), so nothing is imported: a bare React Native app
+ * gets an empty list. `getLoadedFonts()` from expo-font 13 (SDK 52),
+ * `customNativeFonts` in 12 (SDK 51).
+ */
+export function embeddedFonts(g: unknown = globalThis): string[] {
+  try {
+    const loader = (
+      g as { expo?: { modules?: { ExpoFontLoader?: FontLoader } } } | undefined
+    )?.expo?.modules?.ExpoFontLoader;
+    if (!loader) return [];
+    const list =
+      typeof loader.getLoadedFonts === 'function'
+        ? loader.getLoadedFonts()
+        : loader.customNativeFonts;
+    return Array.isArray(list)
+      ? list.filter((n): n is string => typeof n === 'string')
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+interface FontLoader {
+  getLoadedFonts?: () => unknown;
+  customNativeFonts?: unknown;
+}
+
+/**
+ * The fonts the flow draws with: the app's (`appearance.fonts`, then
+ * `fontFamily` as the regular one), exactly as given; `'figtree'`; or, when
+ * the app gives none, Figtree if the app has it built in. `undefined` is the
+ * system font. Never a family the app does not have: iOS reports an unknown
+ * one as an error.
+ */
+export function resolveFonts(
+  given: AppearanceFonts | 'figtree' | undefined,
+  fontFamily: string | undefined,
+  embedded: readonly string[]
+): AppearanceFonts | undefined {
+  if (given === 'figtree') return { ...FIGTREE };
+  const f: AppearanceFonts = { ...given };
+  if (fontFamily && !f.regular) f.regular = fontFamily;
+  if (Object.keys(f).length) return f;
+  return embedded.includes('Figtree-Regular') &&
+    embedded.includes('Figtree-Medium')
+    ? { ...FIGTREE }
+    : undefined;
 }
 
 const COLOR_KEYS: Record<keyof AppearanceColors, keyof Palette> = {

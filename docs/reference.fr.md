@@ -22,7 +22,7 @@
 | `documentType` | `cni` ou `passport` | | Saute le choix du document |
 | `selfie` | boolean | `true` | Demander un selfie |
 | `theme` | `light`, `dark` ou `auto` | `auto` | `auto` suit le téléphone |
-| `fontFamily` | string | police système | Une police enregistrée dans votre application ; raccourci de `appearance.fonts.regular` |
+| `fontFamily` | string | Figtree ou police système | Une police enregistrée dans votre application ; raccourci de `appearance.fonts.regular`. Voir [Polices](#polices) |
 | `appearance` | object | celle de VerifNer | Vos couleurs et vos polices, sur toutes les formules : voir [Vos couleurs et vos polices](#vos-couleurs-et-vos-polices) |
 | `branding` | object | | Obsolète : utilisez `appearance`. Seuls `color` et `theme` s'appliquent encore. Le logo, les textes et la forme des boutons se règlent dans la console (Personnalisation, formule Entreprise) et arrivent avec la session |
 | `autoCapture` | boolean | `false` | Les photos du document se prennent seules dès que l'image est nette et stable. Par défaut, la personne appuie sur un déclencheur qui s'allume quand la vue est bonne |
@@ -68,20 +68,42 @@ application. Une couleur omise garde celle de VerifNer ; `darkColors` remplace
     },
     fonts: {
       regular: 'Inter-Regular',
-      medium: 'Inter-SemiBold',     // graisses 500 et 600
-      bold: 'Inter-Bold',           // 700 et plus
-      heading: 'SpaceGrotesk-Bold', // titres des écrans
+      medium: 'Inter-Medium',         // graisses 500 et 600 : titres et boutons
+      heading: 'SpaceGrotesk-Medium', // titres des écrans
     },
   }}
 />
 ```
 
-Sur Android, chaque graisse d'une police ajoutée par l'application est une
-famille à part : donnez-en une par graisse, avec le nom enregistré dans votre
-application (avec Expo, les noms passés à `useFonts`). Avec `regular` seule,
-le texte plus gras demande au système de l'épaissir. Le logo, les textes et la
-forme des boutons relèvent de l'habillage de la console (formule Entreprise),
-envoyé avec la session ; vos couleurs s'appliquent par-dessus sa couleur.
+Le logo, les textes et la forme des boutons relèvent de l'habillage de la
+console (formule Entreprise), envoyé avec la session ; vos couleurs
+s'appliquent par-dessus sa couleur.
+
+#### Polices
+
+Le parcours dessine deux graisses : 500 (medium) pour les titres, les boutons
+et les étiquettes courtes, 400 (regular) pour tout le reste. La police
+utilisée :
+
+1. **La vôtre**, quand vous donnez `appearance.fonts` ou `fontFamily`,
+   telle quelle : `medium` pour les textes en 500, `regular` pour le reste,
+   `heading` pour les titres des écrans. `bold` (700 et plus) est accepté,
+   mais aucun texte du parcours n'est aussi gras. Sur Android, chaque graisse
+   d'une police ajoutée par l'application est une famille à part : donnez-en
+   une par graisse, avec le nom enregistré dans votre application (avec
+   Expo, les noms passés à `useFonts`). Avec `regular` seule, les titres
+   demandent au système une graisse medium de cette police.
+2. **Figtree**, la police de VerifNer (SIL Open Font License 1.1, dans
+   `assets/fonts` du paquet), quand l'application l'intègre. Le plugin Expo
+   l'intègre au prebuild (option `font`, activée par défaut), et le parcours
+   la trouve dans la liste des polices qu'Expo lit dans l'application
+   (`UIAppFonts` sur iOS, `assets/fonts/` sur Android ; Expo SDK 51 et
+   suivants). Dans une application React Native sans Expo, ou pour être
+   explicite, intégrez vous-même les deux fichiers et passez
+   `appearance={{ fonts: 'figtree' }}`.
+3. **La police du système** sinon. Le parcours ne demande jamais une police
+   que l'application n'a pas : iOS signale une famille inconnue comme une
+   erreur.
 
 ### Galerie
 

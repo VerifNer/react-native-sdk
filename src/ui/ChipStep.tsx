@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Platform, TextInput, View } from 'react-native';
 import type { ImageFile } from '../api/types';
 import { CHIP_TRIES, chipEntry, type Doc, type NfcState } from '../core/flow';
+import { fontFor } from '../core/theme';
 import type { Key } from '../i18n';
 import { checkMrzKey, type MrzKey } from '../nfc/mrzKey';
 import {
@@ -103,7 +104,7 @@ export function ChipStep({
   /** Leave the flow, from the dead end of a required chip on a phone without a reader. */
   onExit?: (() => void) | undefined;
 }) {
-  const { palette, T } = useFlow();
+  const { palette, T, fonts } = useFlow();
   const [phase, setPhaseState] = useState<Phase>('checking');
   const phaseNow = useRef<Phase>('checking');
   const setPhase = (p: Phase) => {
@@ -288,18 +289,21 @@ export function ChipStep({
           keyboardType={digits ? 'number-pad' : 'default'}
           maxLength={digits ? 6 : 24}
           accessibilityLabel={T(label)}
-          style={{
-            marginTop: 6,
-            paddingVertical: 12,
-            paddingHorizontal: 14,
-            borderWidth: 1,
-            borderColor: palette.border,
-            borderRadius: 12,
-            backgroundColor: palette.surface,
-            color: palette.text,
-            fontSize: 18,
-            letterSpacing: 1,
-          }}
+          style={[
+            {
+              marginTop: 6,
+              paddingVertical: 12,
+              paddingHorizontal: 14,
+              borderWidth: 1,
+              borderColor: palette.border,
+              borderRadius: 12,
+              backgroundColor: palette.surface,
+              color: palette.text,
+              fontSize: 18,
+              letterSpacing: 1,
+            },
+            fontFor(fonts, '400', false),
+          ]}
         />
       </View>
     );

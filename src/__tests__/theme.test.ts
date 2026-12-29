@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict';
-import { fontFor, luminance, palette, textOn } from '../core/theme';
+import {
+  embeddedFonts,
+  FIGTREE,
+  fontFor,
+  luminance,
+  palette,
+  resolveFonts,
+  textOn,
+} from '../core/theme';
 
 test('luminance spans black to white', () => {
   assert.equal(luminance('#000000'), 0);
@@ -119,4 +127,78 @@ test('a font per weight, the weight dropped; regular keeps the weight', () => {
   });
   assert.equal(fontFor(undefined, '700', false), null);
   assert.equal(fontFor({ bold: 'X' }, '400', false), null);
+});
+
+const BUILT_IN = ['Figtree-Regular', 'Figtree-Medium', 'Inter'];
+
+test('without fonts from the app, the flow uses Figtree when the app has it built in', () => {
+  assert.deepEqual(resolveFonts(undefined, undefined, BUILT_IN), {
+    regular: 'Figtree-Regular',
+    medium: 'Figtree-Medium',
+    bold: 'Figtree-Medium',
+  });
+  assert.deepEqual(resolveFonts({}, undefined, BUILT_IN), FIGTREE);
+  // Never a family the app does not have: the system font instead.
+  assert.equal(resolveFonts(undefined, undefined, []), undefined);
+  assert.equal(
+    resolveFonts(undefined, undefined, ['Figtree-Regular']),
+    undefined
+  );
+});
+
+test("the app's fonts win, exactly as given; 'figtree' asks for it", () => {
+  assert.deepEqual(resolveFonts(undefined, 'Inter', BUILT_IN), {
+    regular: 'Inter',
+  });
+  assert.deepEqual(
+    resolveFonts({ medium: 'Inter-Medium' }, 'Inter', BUILT_IN),
+    { medium: 'Inter-Medium', regular: 'Inter' }
+  );
+  assert.deepEqual(resolveFonts({ regular: 'Grotesk' }, 'Inter', BUILT_IN), {
+    regular: 'Grotesk',
+  });
+  assert.deepEqual(resolveFonts('figtree', undefined, []), FIGTREE);
+  assert.deepEqual(resolveFonts('figtree', 'Inter', []), FIGTREE);
+});
+
+test('the fonts built in are read from Expo, and nothing without it', () => {
+  const expo = (loader: unknown) => ({
+    expo: { modules: { ExpoFontLoader: loader } },
+  });
+  assert.deepEqual(
+    embeddedFonts(expo({ getLoadedFonts: () => ['Figtree-Regular', 3] })),
+    ['Figtree-Regular']
+  );
+  // expo-font 12 (SDK 51) had a property instead.
+  assert.deepEqual(
+    embeddedFonts(expo({ customNativeFonts: ['Figtree-Medium'] })),
+    ['Figtree-Medium']
+  );
+  assert.deepEqual(embeddedFonts({}), []);
+  assert.deepEqual(embeddedFonts(undefined), []);
+  assert.deepEqual(embeddedFonts(expo({ getLoadedFonts: () => null })), []);
+  assert.deepEqual(
+    embeddedFonts(
+      expo({
+        getLoadedFonts: () => {
+          throw new Error('gone');
+        },
+      })
+    ),
+    []
+  );
+  assert.deepEqual(embeddedFonts(), [], 'no Expo under Jest');
+});
+
+test('Figtree: titles and buttons (500) take Medium, the rest Regular', () => {
+  assert.deepEqual(fontFor(FIGTREE, '500', true), {
+    fontFamily: 'Figtree-Medium',
+    fontWeight: 'normal',
+  });
+  assert.deepEqual(fontFor(FIGTREE, '400', false), {
+    fontFamily: 'Figtree-Regular',
+  });
+  assert.deepEqual(fontFor(FIGTREE, undefined, false), {
+    fontFamily: 'Figtree-Regular',
+  });
 });

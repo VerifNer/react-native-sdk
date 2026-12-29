@@ -28,6 +28,7 @@
     "ios",
     "app.plugin.js",
     "plugin",
+    "assets",
     "CHANGELOG.md",
     "android",
     "!**/__tests__",

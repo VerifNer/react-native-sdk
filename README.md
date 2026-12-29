@@ -68,7 +68,8 @@ npx expo install @verifner/react-native react-native-vision-camera \
 ```
 
 with `"plugins": ["@verifner/react-native"]` in `app.json`, which writes the
-permission for you. Details: [steps 2 and 3](docs/integration.md#step-2-install-the-sdk).
+permission for you and embeds VerifNer's font, Figtree, which the flow then
+uses (the system font otherwise, or yours: `fontFamily`, `appearance.fonts`). Details: [steps 2 and 3](docs/integration.md#step-2-install-the-sdk).
 
 **2. Your server opens a session** with your secret key, and gives the app
 only its `id` and `client_token`:
@@ -143,7 +144,6 @@ and for how long: [data retention](https://docs.verifner.com/reference/data-rete
 
 Compared with `@verifner/web` 0.6:
 
-- **No Satoshi by default**: the system font, or `fontFamily`.
 - **No console preview mode** (`preview`).
 - **Live quality uses preview snapshots** (`takeSnapshot`), which costs
   more battery than frame processors and writes temporary files the OS
@@ -174,4 +174,5 @@ Until 0.1.0, `npm install @verifner/react-native` installs the newest alpha.
 
 ## Licence
 
-MIT.
+MIT. The Figtree font files in `assets/fonts/` are under the SIL Open Font
+License 1.1, whose text travels with them (`assets/fonts/OFL.txt`).
