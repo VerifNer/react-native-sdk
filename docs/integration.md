@@ -85,7 +85,7 @@ npx expo install @verifner/react-native react-native-vision-camera \
 ## Step 3: allow the camera
 
 **Expo.** Add the SDK's config plugin to `app.json`; it writes the camera
-permission for both platforms:
+permission for both platforms and embeds VerifNer's font, Figtree:
 
 ```json
 {
@@ -102,6 +102,7 @@ Then `npx expo prebuild` and run a development build (`npx expo run:android`,
 |---|---|---|
 | `cameraPermission` | A French sentence | The text iOS shows when the flow first opens the camera |
 | `nfc` | `false` | `true`, or `{ "usageDescription": "…" }`, turns on the [NFC chip reader](nfc.md) and writes its setup |
+| `font` | `true` | Embeds Figtree (Regular and Medium, from the package's `assets/fonts`): copied into `ios/<YourApp>/` as bundle resources listed in `UIAppFonts`, and into `android/app/src/main/assets/fonts/`. The flow uses it when your app gives no font of its own. `false` embeds nothing and the flow uses the system font; set it too if your app already embeds files named `Figtree-Regular.ttf` or `Figtree-Medium.ttf` |
 
 ```json
 ["@verifner/react-native", { "cameraPermission": "The camera photographs your ID and your face." }]
@@ -125,6 +126,12 @@ Android, in `android/app/src/main/AndroidManifest.xml`:
 
 The SDK asks the person for the permission itself, the first time the camera
 opens. Rebuild the app after these changes.
+
+Without Expo the flow uses the system font. For VerifNer's Figtree, link the
+two files of `node_modules/@verifner/react-native/assets/fonts/` into your
+app (for example with `react-native-asset`) and pass
+`appearance={{ fonts: 'figtree' }}`: the flow cannot tell on its own that a
+bare app has them, and iOS reports a font it does not have as an error.
 
 ## Step 4: show the flow
 

@@ -67,7 +67,9 @@ import type { LivenessBurst } from '../core/liveness';
 import { failureFor, precheckMessage, type Failure } from '../core/outcome';
 import { liveDiscarder, Scratch, type RemoveFile } from '../files';
 import {
+  embeddedFonts,
   palette as makePalette,
+  resolveFonts,
   type Appearance,
   type AppearanceFonts,
 } from '../core/theme';
@@ -130,12 +132,17 @@ export interface VerifNerFlowProps {
    * @defaultValue `'auto'`
    */
   theme?: 'light' | 'dark' | 'auto';
-  /** A font family registered in the app; the system font otherwise. Shorthand for `appearance.fonts.regular`. */
+  /**
+   * A font family registered in the app. Shorthand for
+   * `appearance.fonts.regular`. Without either, the flow uses Figtree when the
+   * app embeds it (the Expo plugin does), else the system font.
+   */
   fontFamily?: string;
   /**
    * The flow in the app's colours and fonts: `colors` (and `darkColors` for
-   * the dark theme) and `fonts` by weight. Free on every plan. The logo,
-   * texts and button shape come from the console's branding (Entreprise).
+   * the dark theme) and `fonts` by weight, or `'figtree'`. Free on every
+   * plan. The logo, texts and button shape come from the console's branding
+   * (Entreprise).
    */
   appearance?: Appearance;
   /** Show the person the verdict at the end, without its reasons. Default false: they see "verification sent" and your server decides what comes next. */
@@ -387,11 +394,12 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
     // The key stands for the object, which may be rebuilt on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [appearanceKey, legacyAccent]);
-  const fonts = useMemo<AppearanceFonts | undefined>(() => {
-    const f = { ...appearance?.fonts };
-    if (props.fontFamily && !f.regular) f.regular = props.fontFamily;
-    return Object.keys(f).length ? f : undefined;
-  }, [appearance, props.fontFamily]);
+  // Read once: the fonts built into the app do not change while it runs.
+  const embedded = useMemo(() => embeddedFonts(), []);
+  const fonts = useMemo<AppearanceFonts | undefined>(
+    () => resolveFonts(appearance?.fonts, props.fontFamily, embedded),
+    [appearance, props.fontFamily, embedded]
+  );
 
   const pal = useMemo(
     () => makePalette(theme, systemDark, brand, appearance),
@@ -1068,7 +1076,7 @@ function Consent({
         <Txt
           style={{
             color: palette.acc,
-            fontWeight: '500',
+            fontWeight: '400',
             textDecorationLine: 'underline',
           }}
           accessibilityRole="link"
@@ -1577,7 +1585,7 @@ function Result({
 
 const w = StyleSheet.create({
   chip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
-  chipText: { fontSize: 12, fontWeight: '700', letterSpacing: 0.7 },
+  chipText: { fontSize: 12, fontWeight: '500', letterSpacing: 0.7 },
   lang: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1587,7 +1595,7 @@ const w = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 999,
   },
-  langText: { fontSize: 14, fontWeight: '600' },
+  langText: { fontSize: 14, fontWeight: '400' },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1598,7 +1606,7 @@ const w = StyleSheet.create({
     borderWidth: 1,
     marginTop: 18,
   },
-  pillText: { fontSize: 15, fontWeight: '600' },
+  pillText: { fontSize: 15, fontWeight: '400' },
   steps: { marginTop: 28, width: '100%' },
   stepRow: {
     flexDirection: 'row',
@@ -1621,7 +1629,7 @@ const w = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepTitle: { fontSize: 18, fontWeight: '700', marginTop: 2 },
+  stepTitle: { fontSize: 18, fontWeight: '500', marginTop: 2 },
   stepSub: { fontSize: 15.5, marginTop: 2 },
   consent: { fontSize: 14, textAlign: 'center', lineHeight: 20 },
   option: {
@@ -1634,7 +1642,7 @@ const w = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: 'transparent',
   },
-  optTitle: { fontSize: 17, fontWeight: '700' },
+  optTitle: { fontSize: 17, fontWeight: '500' },
   optSub: { fontSize: 14.5, marginTop: 1 },
   radio: {
     width: 24,
@@ -1654,7 +1662,7 @@ const w = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 14,
   },
-  summaryText: { fontSize: 15.5, fontWeight: '600', flexShrink: 1 },
+  summaryText: { fontSize: 15.5, fontWeight: '400', flexShrink: 1 },
   tile: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1694,7 +1702,7 @@ const w = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pcText: { fontSize: 15.5, fontWeight: '600', lineHeight: 21, flexShrink: 1 },
+  pcText: { fontSize: 15.5, fontWeight: '400', lineHeight: 21, flexShrink: 1 },
   progress: {
     width: '100%',
     maxWidth: 320,
@@ -1713,7 +1721,7 @@ const w = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  todoText: { fontSize: 16, fontWeight: '600' },
+  todoText: { fontSize: 16, fontWeight: '400' },
   note: { marginTop: 18, fontSize: 15, textAlign: 'center' },
-  change: { fontSize: 15, fontWeight: '600' },
+  change: { fontSize: 15, fontWeight: '400' },
 });

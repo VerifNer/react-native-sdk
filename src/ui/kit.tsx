@@ -20,7 +20,7 @@ import {
 import { t, type Key, type Lang } from '../i18n';
 import { fontFor, type AppearanceFonts, type Palette } from '../core/theme';
 import type { Discard } from '../files';
-import { I, MARK } from './icons';
+import { I, MARK, WELCOME_ILLUSTRATION } from './icons';
 import { Svg } from './Svg';
 
 export interface Ctx {
@@ -182,7 +182,7 @@ export function Secured() {
         height={16}
       />
       <Txt
-        style={[s.small, { color: palette.text, fontWeight: '700' }]}
+        style={[s.small, { color: palette.text, fontWeight: '500' }]}
         numberOfLines={1}
         fit
       >
@@ -240,7 +240,6 @@ export function Tips({
               s.tipText,
               remind && {
                 color: palette.mid,
-                fontWeight: '500',
                 fontSize: 16.5,
               },
             ]}
@@ -419,6 +418,23 @@ export function Spinner() {
   return <ActivityIndicator size="large" color={palette.acc} />;
 }
 
+/**
+ * What the welcome screen shows at the top: the branding's logo, else its
+ * app name's initial, else VerifNer's illustration (the mark stays in the
+ * « Sécurisé par VerifNer » line).
+ */
+export function welcomeTop(
+  uri: string | null | undefined,
+  name: string | undefined
+):
+  | { kind: 'logo'; uri: string }
+  | { kind: 'initial'; letter: string }
+  | { kind: 'illustration' } {
+  if (uri) return { kind: 'logo', uri };
+  const letter = name?.trim()[0]?.toUpperCase();
+  return letter ? { kind: 'initial', letter } : { kind: 'illustration' };
+}
+
 export function Logo({
   uri,
   name,
@@ -427,32 +443,38 @@ export function Logo({
   name?: string | undefined;
 }) {
   const { palette } = useFlow();
-  if (uri)
+  const top = welcomeTop(uri, name);
+  if (top.kind === 'logo')
     return (
       <Image
-        source={{ uri }}
+        source={{ uri: top.uri }}
         style={s.brandLogo}
         resizeMode="contain"
         accessibilityLabel={name ?? ''}
       />
     );
-  const initial = name?.trim()[0]?.toUpperCase();
-  if (initial)
+  if (top.kind === 'initial')
     return (
       <View style={[s.initial, { backgroundColor: palette.acc }]}>
-        <Txt style={{ color: palette.onAcc, fontSize: 24, fontWeight: '700' }}>
-          {initial}
+        <Txt style={{ color: palette.onAcc, fontSize: 24, fontWeight: '500' }}>
+          {top.letter}
         </Txt>
       </View>
     );
+  // Decorative, and drawn bare: no surface box as under the other screens'
+  // illustrations.
   return (
-    <View style={s.logo}>
+    <View
+      style={s.welcomeIllo}
+      accessible={false}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
       <Svg
-        xml={MARK}
+        xml={WELCOME_ILLUSTRATION}
         palette={palette}
-        color={palette.text}
-        width={56}
-        height={62}
+        width={224}
+        height={140}
       />
     </View>
   );
@@ -495,13 +517,13 @@ export const s = StyleSheet.create({
   title: {
     fontSize: 27,
     lineHeight: 32,
-    fontWeight: '700',
+    fontWeight: '500',
     letterSpacing: -0.6,
   },
-  help: { fontSize: 17, lineHeight: 25, marginTop: 10, fontWeight: '500' },
+  help: { fontSize: 17, lineHeight: 25, marginTop: 10, fontWeight: '400' },
   label: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '500',
     letterSpacing: 0.9,
     marginTop: 28,
     marginBottom: 10,
@@ -531,7 +553,7 @@ export const s = StyleSheet.create({
     minHeight: 56,
     paddingHorizontal: 18,
   },
-  btnText: { fontSize: 17.5, fontWeight: '700' },
+  btnText: { fontSize: 17.5, fontWeight: '500' },
   btns: { flexDirection: 'row', gap: 12 },
   btnInRow: { flex: 1 },
   tips: { marginTop: 22, gap: 14 },
@@ -550,7 +572,7 @@ export const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tipText: { fontSize: 17, fontWeight: '600', flexShrink: 1 },
+  tipText: { fontSize: 17, fontWeight: '400', flexShrink: 1 },
   illo: { marginTop: 22, padding: 10, alignItems: 'center' },
   disc: {
     width: 72,
@@ -560,7 +582,7 @@ export const s = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 24,
   },
-  logo: { marginTop: 12, marginBottom: 20 },
+  welcomeIllo: { marginTop: 4, marginBottom: 16 },
   brandLogo: { width: 200, height: 64, marginTop: 12, marginBottom: 20 },
   initial: {
     width: 56,

@@ -23,7 +23,7 @@
 | `selfie` | boolean | `true` | Ask for a selfie |
 | `theme` | `light`, `dark` or `auto` | `auto` | `auto` follows the phone |
 | `appearance` | object | VerifNer's | Your colours and fonts, on every plan: see [Your colours and fonts](#your-colours-and-fonts) |
-| `fontFamily` | string | system font | A font registered in your app; shorthand for `appearance.fonts.regular` |
+| `fontFamily` | string | Figtree or the system font | A font registered in your app; shorthand for `appearance.fonts.regular`. See [Fonts](#fonts) |
 | `branding` | object | | Deprecated: use `appearance`. Only `color` and `theme` still apply. The logo, texts and button shape are set in the console (Personnalisation, Entreprise plan) and arrive with the session |
 | `autoCapture` | boolean | `false` | Document photos take themselves once sharp and steady. By default the person taps a shutter that lights up when the view is right |
 | `precheck` | boolean | `true` | On "Vérifiez la photo", VerifNer's vision model says what to fix (wrong side, cut off, glare…). Advice only, never blocking. It gets a lighter copy of the photo (at most 1024 px, quality 0.6), and once a check has gone unanswered for 7 s the next ones are skipped, so a slow connection keeps its bandwidth for the upload |
@@ -66,19 +66,37 @@ out keeps VerifNer's; `darkColors` replaces `colors` in the dark theme.
     },
     fonts: {
       regular: 'Inter-Regular',
-      medium: 'Inter-SemiBold',     // weights 500 and 600
-      bold: 'Inter-Bold',           // 700 and above
-      heading: 'SpaceGrotesk-Bold', // screen titles
+      medium: 'Inter-Medium',       // weights 500 and 600: titles and buttons
+      heading: 'SpaceGrotesk-Medium', // screen titles
     },
   }}
 />
 ```
 
-On Android each weight of a custom font is a family of its own, so name one
-per weight, as registered in your app (with Expo, the names given to
-`useFonts`). With `regular` alone, bolder text asks the system to embolden it.
 The logo, the texts and the button shape are the console's branding
 (Entreprise plan), sent with the session; your colours apply over its colour.
+
+#### Fonts
+
+The flow draws two weights: 500 (medium) for titles, buttons and short
+labels, 400 (regular) for everything else. Which font it uses:
+
+1. **Yours**, when you give `appearance.fonts` or `fontFamily`, exactly as
+   given: `medium` for the 500 texts, `regular` for the rest, `heading` for
+   screen titles. `bold` (700 and above) is accepted, but no text of the flow
+   is drawn that heavy. On Android each weight of a custom font is a family
+   of its own, so name one per weight, as registered in your app (with Expo,
+   the names given to `useFonts`). With `regular` alone, the titles ask the
+   system for a medium weight of it.
+2. **Figtree**, VerifNer's font (SIL Open Font License 1.1, in the package's
+   `assets/fonts`), when the app has it built in. The Expo plugin embeds it
+   at prebuild (option `font`, on by default), and the flow finds it in the
+   list of fonts Expo reads from the app (`UIAppFonts` on iOS,
+   `assets/fonts/` on Android; Expo SDK 51 and later). In a bare React Native
+   app, or to be explicit, embed the two files yourself and pass
+   `appearance={{ fonts: 'figtree' }}`.
+3. **The system font** otherwise. The flow never asks for a font the app
+   does not have: iOS reports an unknown font family as an error.
 
 ### Gallery
 

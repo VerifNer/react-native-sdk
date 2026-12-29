@@ -12,6 +12,29 @@ the API, and the **Breaking** section says how.
 - A close button on the first screen, top left where later screens have
   back, when the app gives `onExit`: until now only Android's back left the
   welcome screen, and iOS had no way out of it.
+- Figtree, VerifNer's font for the mobile SDKs (SIL Open Font License 1.1),
+  ships in the package (`assets/fonts`, Regular and Medium, with `OFL.txt`).
+  The Expo plugin embeds it at prebuild (new option `font`, `true` by
+  default; `false` embeds nothing), and the flow uses it when the app gives
+  no font of its own and has it built in (read from Expo's list of the app's
+  fonts, Expo SDK 51 and later). A bare React Native app embeds the files
+  itself and passes `appearance={{ fonts: 'figtree' }}`. Otherwise the system
+  font, as before: the flow never asks for a font the app lacks. **Run
+  `npx expo prebuild` and make a new build** to get it.
+
+### Changed
+
+- Thinner text, two steps down: titles, buttons and short labels are drawn
+  at 500 (were 700), everything else at 400 (was 500 or 600). This applies to
+  your own fonts too: an app that gave `{ regular, medium, bold }` now sees
+  `medium` on titles and buttons and `regular` elsewhere, and `bold` is no
+  longer used; with `regular` alone, titles ask for a medium weight of it.
+  Screen titles without `heading` take `medium` (was `bold`).
+- The welcome screen shows an illustration (a document and a face in the
+  capture frame) instead of the VerifNer mark when no branding logo is set.
+  A branding logo, or its app name's initial, still shows. The « Sécurisé
+  par VerifNer » line keeps the mark.
+- The two text fields (country search, chip details) use the flow's font.
 
 ## [0.1.0-alpha.4] - 2026-12-28
 

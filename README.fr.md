@@ -70,7 +70,9 @@ npx expo install @verifner/react-native react-native-vision-camera \
 ```
 
 avec `"plugins": ["@verifner/react-native"]` dans `app.json`, qui écrit
-l'autorisation pour vous. Le détail : [étapes 2 et 3](docs/integration.fr.md#étape-2--installer-le-sdk).
+l'autorisation pour vous et intègre la police de VerifNer, Figtree, que le
+parcours utilise alors (sinon la police du système, ou la vôtre :
+`fontFamily`, `appearance.fonts`). Le détail : [étapes 2 et 3](docs/integration.fr.md#étape-2--installer-le-sdk).
 
 **2. Votre serveur ouvre une session** avec votre clé secrète, et ne donne à
 l'application que son `id` et son `client_token` :
@@ -150,8 +152,6 @@ VerifNer conserve, et combien de temps :
 
 Par rapport à `@verifner/web` 0.6 :
 
-- **Pas de police Satoshi par défaut** : la police du système, ou
-  `fontFamily`.
 - **Pas de mode aperçu pour la console** (`preview`).
 - **Le contrôle de qualité utilise des captures de l'aperçu**
   (`takeSnapshot`), ce qui consomme plus de batterie que les frame
@@ -186,4 +186,6 @@ alpha.
 
 ## Licence
 
-MIT.
+MIT. Les fichiers de la police Figtree de `assets/fonts/` sont sous licence
+SIL Open Font License 1.1, dont le texte les accompagne
+(`assets/fonts/OFL.txt`).
