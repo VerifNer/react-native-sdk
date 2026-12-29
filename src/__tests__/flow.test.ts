@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {
   afterChip,
   chipEntry,
+  exitsFromHere,
   firstScreen,
   nextAfter,
   nfcPolicy,
@@ -110,4 +111,31 @@ test('the chip step opens on reading, turning NFC on, or the dead end', () => {
   assert.equal(chipEntry('required', 'disabled'), 'enable');
   assert.equal(chipEntry('optional', 'unavailable'), 'skip');
   assert.equal(chipEntry('required', 'unavailable'), 'blocked');
+});
+
+test('the first screen offers close only when the app can take it', () => {
+  const first = { overlay: false, history: 0, onExit: true };
+  assert.equal(path(base)[0], 'welcome');
+  assert.equal(exitsFromHere(first), true, 'close where later pages have back');
+  assert.equal(
+    exitsFromHere({ ...first, history: 1 }),
+    false,
+    'the next page has back instead'
+  );
+  assert.equal(
+    path({ ...base, showWelcome: false })[0],
+    'document',
+    'without the welcome, the documents are the first page'
+  );
+  assert.equal(exitsFromHere(first), true);
+  assert.equal(
+    exitsFromHere({ ...first, overlay: true }),
+    false,
+    'overlays unchanged'
+  );
+  assert.equal(
+    exitsFromHere({ ...first, onExit: false }),
+    false,
+    'nothing to close to without onExit'
+  );
 });

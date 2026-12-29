@@ -1,5 +1,5 @@
 // The pieces every screen is built from, after the layout of the web SDK:
-// a top row (back, progress, language), a title and one
+// a top row (back, or close on the first page; progress; language), a title and one
 // sentence of help, the content, and a pinned foot with the action and the
 // "Sécurisé par VerifNer" line.
 import { createContext, useContext, type ReactNode } from 'react';
@@ -34,6 +34,12 @@ export interface Ctx {
   branded: boolean;
   /** Deletes a file the flow wrote (a no-op without the app's `removeFile`). */
   discard: Discard;
+  /**
+   * Leaving the flow from its first page: a page with no back button shows a
+   * close button in its place. Set only while the first page shows and the
+   * app gives `onExit`.
+   */
+  exit?: (() => void) | undefined;
 }
 
 export const FlowContext = createContext<Ctx | null>(null);
@@ -326,13 +332,15 @@ export function Page({
   middle,
   onScroll,
 }: PageProps) {
-  const { palette, T } = useFlow();
+  const { palette, T, exit } = useFlow();
   return (
     <View style={[s.root, { backgroundColor: palette.bg }]}>
       <View style={s.top}>
         <View style={s.slot}>
           {onBack ? (
             <IconButton xml={I.back} label={T('back')} onPress={onBack} />
+          ) : exit ? (
+            <IconButton xml={I.close} label={T('close')} onPress={exit} />
           ) : null}
         </View>
         {end !== undefined || hideBar ? (

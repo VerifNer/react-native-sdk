@@ -7,6 +7,12 @@ the API, and the **Breaking** section says how.
 
 ## [Unreleased]
 
+### Added
+
+- A close button on the first screen, top left where later screens have
+  back, when the app gives `onExit`: until now only Android's back left the
+  welcome screen, and iOS had no way out of it.
+
 ## [0.1.0-alpha.4] - 2026-12-28
 
 ### Breaking

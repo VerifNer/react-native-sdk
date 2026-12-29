@@ -39,7 +39,7 @@
 | `onComplete` | `(result) => void` | | `{ id, verdict, score, document_type, latency_ms, created_at }`, ou null quand les photos sont passées mais que la réponse s'est perdue |
 | `onError` | `({ code, message }) => void` | | Une erreur affichée à la personne |
 | `onStep` | `(step) => void` | | `intro`, `document`, `prepare`, `front`, `back`, `chip`, `selfie`, `review`, `uploading`, `result`, `error` |
-| `onExit` | `() => void` | | Ajoute un bouton fermer sur le dernier écran et sur les erreurs, et gère le retour Android sur le premier écran |
+| `onExit` | `() => void` | | Ajoute un bouton fermer sur le premier écran (en haut à gauche, à la place du retour des écrans suivants), sur le dernier écran et sur les erreurs, et gère le retour Android sur le premier écran |
 | `style` | ViewStyle | | Style de la vue racine |
 
 Le parcours remplit son parent (`flex: 1`) ; gardez-le hors des barres du

@@ -39,7 +39,7 @@
 | `onComplete` | `(result) => void` | | `{ id, verdict, score, document_type, latency_ms, created_at }`, or null when the photos went through but the answer was lost |
 | `onError` | `({ code, message }) => void` | | An error shown to the person |
 | `onStep` | `(step) => void` | | `intro`, `document`, `prepare`, `front`, `back`, `chip`, `selfie`, `review`, `uploading`, `result`, `error` |
-| `onExit` | `() => void` | | Adds a close button on the last screen and on errors, and handles Android's back on the first screen |
+| `onExit` | `() => void` | | Adds a close button on the first screen (top left, where later screens have back), on the last screen and on errors, and handles Android's back on the first screen |
 | `style` | ViewStyle | | Style of the root view |
 
 The flow fills its parent (`flex: 1`); keep it clear of the system bars as in [step 4](integration.md#step-4-show-the-flow).
