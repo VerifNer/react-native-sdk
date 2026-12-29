@@ -72,6 +72,19 @@ export function firstScreen(
   return documentType === 'passport' ? 'prepare' : 'document';
 }
 
+/**
+ * The page shown is the first (no screen over it, nothing to go back to) and
+ * the app can take the person back (`onExit`): it shows a close button where
+ * later pages have back.
+ */
+export function exitsFromHere(o: {
+  overlay: boolean;
+  history: number;
+  onExit: boolean;
+}): boolean {
+  return !o.overlay && o.history === 0 && o.onExit;
+}
+
 /** Where a confirmed photo leads. */
 export function nextAfter(
   kind: Kind,

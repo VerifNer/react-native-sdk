@@ -40,6 +40,7 @@ import type { CameraAdapter } from '../camera/types';
 import { precheckCopy, prepareUpload } from '../camera/process';
 import {
   afterChip,
+  exitsFromHere,
   firstScreen,
   nextAfter,
   nfcPolicy,
@@ -220,7 +221,7 @@ export interface VerifNerFlowProps {
   onError?: (error: { code: VerifNerErrorCode; message: string }) => void;
   /** Fires on each step change, for analytics. */
   onStep?: (step: Step) => void;
-  /** Leave the flow: shows a close button on the last screen and on errors, and handles Android's back on the first screen. */
+  /** Leave the flow: shows a close button on the first screen, the last screen and errors, and handles Android's back on the first screen. */
   onExit?: () => void;
   /** The flow fills its parent (`flex: 1`); this adds to that. */
   style?: StyleProp<ViewStyle>;
@@ -680,6 +681,13 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
   }, [overlay, goBack, scratch]);
 
   // ── Render ────────────────────────────────────────────────────────────
+  // The first page offers a close button where later pages have back.
+  const exitHere = exitsFromHere({
+    overlay: overlay !== null,
+    history: history.current.length,
+    onExit: !!props.onExit,
+  });
+  const exit = useCallback(() => cb.current.onExit?.(), []);
   const ctx = useMemo(
     () => ({
       palette: pal,
@@ -689,8 +697,9 @@ export function VerifNerFlow(props: VerifNerFlowProps) {
       showProgress: brand?.show_progress !== false,
       branded: !!brand,
       discard,
+      exit: exitHere ? exit : undefined,
     }),
-    [pal, lang, fonts, brand, discard]
+    [pal, lang, fonts, brand, discard, exitHere, exit]
   );
   const back = history.current.length > 0 ? () => void goBack() : undefined;
   const closeButton = props.onExit ? (

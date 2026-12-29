@@ -7,6 +7,8 @@ const icon = (body: string) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 
 export const I = {
+  // Not in the web SDK, whose page the browser closes: the first screen's way out.
+  close: icon('<path d="M18 6 6 18M6 6l12 12"/>'),
   back: icon('<path d="m15 18-6-6 6-6"/>'),
   globe: icon(
     '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>'
